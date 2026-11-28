@@ -30,3 +30,6 @@ firmware/*/managed_components/
 firmware/*/sdkconfig
 firmware/*/sdkconfig.old
 bridge/__pycache__/
+
+# ESP-Mosaico BSP (cloned next to repo root, see firmware README)
+esp-mosaico-bsp/
