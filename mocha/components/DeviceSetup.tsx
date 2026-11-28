@@ -51,8 +51,22 @@ export default function DeviceSetup({ onClose }: { onClose: () => void }) {
     [pushLines],
   );
 
-  // Server URL defaults to where this app is served — the device can reach it
-  // there when on the same network (defaultServerUrl is computed lazily above).
+  // App address: the server reports its LAN address (/api/network) because
+  // window.location.origin says "localhost" when opened locally — and for a
+  // device, localhost means itself.
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/network')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((n: { url?: string } | null) => {
+        if (alive && n?.url) setServerUrl(n.url);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   useEffect(() => {
     return () => {
       void serialRef.current?.disconnect();
@@ -70,11 +84,20 @@ export default function DeviceSetup({ onClose }: { onClose: () => void }) {
       } else {
         await serial.connect();
         serial.onLine(handleLine);
+        serial.onDisconnect(() => {
+          setConnected(false);
+          pushLines(["! USB link lost — reconnect to continue"]);
+        });
         setConnected(true);
-        serial.send("wifistatus");
+        try {
+          serial.send("wifistatus");
+        } catch {
+          /* read-only probe; status refresh covers it */
+        }
       }
     } catch (error) {
       pushLines([`! ${error instanceof Error ? error.message : String(error)}`]);
+      setConnected(false);
     } finally {
       setBusy(false);
     }
@@ -82,9 +105,16 @@ export default function DeviceSetup({ onClose }: { onClose: () => void }) {
 
   function send(command: string) {
     const serial = serialRef.current;
-    if (!serial?.connected) return;
-    serial.send(command);
-    pushLines([`> ${command.split(" ")[0]} …`]);
+    if (!serial?.connected) {
+      pushLines(["! not connected — connect the device first"]);
+      return;
+    }
+    try {
+      serial.send(command);
+      pushLines([`> ${command.split(" ")[0]} …`]);
+    } catch (error) {
+      pushLines([`! ${error instanceof Error ? error.message : String(error)}`]);
+    }
   }
 
   const field =

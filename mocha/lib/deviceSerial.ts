@@ -115,29 +115,54 @@ type LineHandler = (line: string) => void;
 
 export class DeviceSerial {
   private port: SerialPortLike | null = null;
+  private opened = false;
   private reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
   private handlers = new Set<LineHandler>();
+  private disconnectHandlers = new Set<() => void>();
   private buffer = "";
 
   static supported(): boolean {
     return typeof navigator !== "undefined" && "serial" in navigator;
   }
 
+  /** True only when the port is open — a picked-but-failed port does NOT count. */
   get connected(): boolean {
-    return this.port !== null;
+    return this.opened;
+  }
+
+  /** Fires when the link drops mid-session (unplug, reboot, OS release). */
+  onDisconnect(handler: () => void): () => void {
+    this.disconnectHandlers.add(handler);
+    return () => this.disconnectHandlers.delete(handler);
+  }
+
+  private notifyDisconnect(): void {
+    this.opened = false;
+    this.disconnectHandlers.forEach((h) => h());
   }
 
   async connect(): Promise<void> {
     if (!DeviceSerial.supported()) throw new Error("Web Serial not supported in this browser");
-    if (this.port) return;
+    if (this.opened) return;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const nav = navigator as any;
-    this.port = (await nav.serial.requestPort()) as SerialPortLike;
-    await this.port.open({ baudRate: 115200 });
+    const port = (await nav.serial.requestPort()) as SerialPortLike;
+    try {
+      await port.open({ baudRate: 115200 });
+    } catch (error) {
+      // A picked-but-unopened port must not linger: it would make every later
+      // connect() a no-op (this.port set) while send() throws — the zombie
+      // state behind "Save Wi-Fi did nothing".
+      this.port = null;
+      throw error;
+    }
+    this.port = port;
+    this.opened = true;
     void this.readLoop();
   }
 
   async disconnect(): Promise<void> {
+    this.opened = false;
     try {
       await this.reader?.cancel();
     } catch {
@@ -159,7 +184,7 @@ export class DeviceSerial {
   }
 
   send(command: string): void {
-    if (!this.port?.writable) throw new Error("Device not connected");
+    if (!this.opened || !this.port?.writable) throw new Error("Device not connected");
     const writable = this.port.writable;
     const writer = writable.getWriter();
     writer
@@ -177,8 +202,9 @@ export class DeviceSerial {
         if (value) this.consume(new TextDecoder().decode(value));
       }
     } catch {
-      /* port closed mid-read */
+      /* link lost mid-session */
     }
+    this.notifyDisconnect();
   }
 
   private consume(chunk: string): void {
