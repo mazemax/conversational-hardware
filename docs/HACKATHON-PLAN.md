@@ -10,11 +10,11 @@ I've reviewed the PRD, implementation plan and UX specification. The direction a
 
 One distinction I'd like us to preserve:
 
-**Mocha is the physical companion. Mocha Play is the interactive experience. Royal Quest is the activity we're demonstrating today.**
+**Mocha is the physical companion. Mocha Play is the interactive experience. The Park Challenge is today’s demo. Royal Quest can provide the story for the tilt-and-return fallback.**
 
 The web interface should amplify the physical experience rather than replace it.
 
-Given our remaining time, let's prioritise real motion detection, Agora voice responses, one complete quest, genuine pause/resume functionality and simple character expressions.
+Given our remaining time, let's prioritise real motion detection, Agora voice responses, one complete Park Challenge, working spoken pause, resume and stop and simple character expressions.
 
 We can simplify the animations and screens if needed. The most important thing is demonstrating a reliable physical AI interaction and communicating its value.
 
@@ -27,9 +27,9 @@ ESP-Mosaico detects real physical movement.
 
 - [ ] Power up and connect ESP-Mosaico.
 - [ ] Read live accelerometer and gyroscope data.
-- [ ] Detect one deliberate tilt or rotation.
-- [ ] Send movement events to the software integration layer.
-- [ ] Test movement detection five consecutive times.
+- [ ] At the first hardware check, alternate between carrying Mocha in motion and holding her still. Choose the exploration challenge only if the current motion pipeline reliably distinguishes the two and can be reused without restarting. Otherwise, choose the existing deliberate tilt-and-return activity.
+- [ ] Send live motion events for the selected interaction to the software lead.
+- [ ] Verify motion detection five times in a row. Stillness must leave progress unchanged. For the fallback, each deliberate tilt-and-return must advance progress once.
 - [ ] Secure hardware for the physical demonstration.
 
 ### Person 2 — Agora Conversational AI (0/6)
@@ -37,30 +37,30 @@ Mocha speaks, listens and responds to physical events.
 
 - [ ] Configure Agora voice agent.
 - [ ] Set Mocha's personality and voice.
-- [ ] Enable two-way conversation.
-- [ ] Connect incoming movement events to agent responses.
-- [ ] Implement spoken pause and stop requests.
-- [ ] Test complete conversational interaction.
+- [ ] Enable two-way conversation and have Mocha invite the participant to play.
+- [ ] Trigger an audible Agora response when a real motion event advances the activity.
+- [ ] Connect spoken pause, resume and stop to the activity state with the software lead.
+- [ ] Test the full conversation, including Mocha acknowledging the participant at the end.
 
 ### Person 3 — Software & Deployment (0/6)
 Connect hardware, AI and a deployable interface.
 
-- [ ] Agree on movement event format with hardware lead.
-- [ ] Connect sensor events to activity logic and Agora.
-- [ ] Track quest progress, pause and completion.
-- [ ] Build minimal web interface with Mocha and activity progress.
+- [ ] Agree on the selected interaction and its motion event format with the hardware lead.
+- [ ] Use one activity state to drive progress, on-screen feedback and Agora responses.
+- [ ] Count valid movement only while the activity is active. Hold progress during pause, resume from that point and end the activity on stop.
+- [ ] Show Mocha’s expressions, activity progress and live hardware connection status in the web interface.
 - [ ] Deploy working application and test URL, if feasible.
 - [ ] Update public GitHub repository and setup instructions.
 
 ### Person 4 — Frankie: Experience & Presentation (0/8)
 Make the innovation tangible and compelling.
 
-- [ ] Finalise Royal Quest interaction script.
+- [ ] Finalise the Park Challenge script for the chosen interaction. Use Royal Quest as the story if it fits the tilt-and-return fallback.
 - [ ] Prepare authentic Mocha images and character assets.
-- [ ] Prepare physical props for the demonstration.
+- [ ] Prepare the handheld device or a simple mock-up for the chosen interaction.
 - [ ] Create four presentation slides.
 - [ ] Prepare video opening, narration and closing.
-- [ ] Record working hardware and Agora interaction.
+- [ ] Record the participant’s movement, on-screen progress and Agora’s response together. Explain how a familiar park space can invite people of different ages to move, play and connect.
 - [ ] Edit and upload two-minute video.
 - [ ] Prepare cover image and complete submission form.
 
@@ -68,9 +68,9 @@ Make the innovation tangible and compelling.
 
 | Time | Technical team | Frankie |
 | --- | --- | --- |
-| 0–15 min | Hardware and Agora working independently | Finalise story and gather assets |
+| 0–15 min | Check live hardware and Agora in parallel. Choose the demo interaction at the first hardware check | Gather assets and outline the Park Challenge story |
 | 15–45 min | Connect physical movement to voice response | Create slides and video opening |
-| 45–60 min | Implement quest progress and pause | Prepare props and demo script |
+| 45–60 min | Implement activity progress and spoken pause, resume and stop | Prepare props and demo script |
 | 60–75 min | Integrate and deploy if feasible | Complete presentation |
 | 75–90 min | Test complete experience together | Record live demonstration |
 | 90–105 min | Fix critical bugs and finalise GitHub | Edit and upload video |
@@ -78,12 +78,12 @@ Make the innovation tangible and compelling.
 
 ## Minimum success criteria
 
-- [ ] Mocha initiates a physical challenge.
-- [ ] Actual hardware detects movement.
-- [ ] Movement triggers a real Agora response.
-- [ ] Activity progress changes.
-- [ ] Spoken request to pause is respected.
-- [ ] Entire interaction works three times consecutively.
+- [ ] Mocha invites the participant to try the activity.
+- [ ] The selected movement is detected reliably on the actual device. Stillness leaves progress unchanged. If using tilt-and-return, one deliberate cycle advances progress once.
+- [ ] A valid motion event visibly advances the activity and triggers an audible Agora response.
+- [ ] Spoken pause holds progress even if the participant moves again. Spoken resume continues from that point. Spoken stop ends the activity.
+- [ ] Mocha acknowledges participation at the end.
+- [ ] The complete physical interaction works three times in a row on the demo setup.
 - [ ] Two-minute video uploaded.
 - [ ] Presentation ready.
 - [ ] Public GitHub repository updated.
@@ -91,7 +91,7 @@ Make the innovation tangible and compelling.
 
 ## Important checkpoints
 
-- **Minute 30:** Hardware and Agora must be working independently.
+- **Minute 30:** Confirm the selected Park Challenge interaction. Hardware and Agora must be working independently.
 - **Minute 60:** Physical movement must trigger an Agora response. If integration is blocked, use laptop-based voice interaction if permitted by the organisers.
 - **Minute 75:** Feature freeze. Stop adding capabilities.
 - **Minute 105:** Video uploaded and submission ready.
@@ -100,6 +100,7 @@ Make the innovation tangible and compelling.
 
 ## Existing references
 
+- [Mocha Park Challenge brief](mocha-park-challenge-brief.md)
 - [Mocha team brief](../Mocha-Physical-AI-Team-Brief.md)
 - [Technical implementation plan](mocha-implementation-plan.md)
 
