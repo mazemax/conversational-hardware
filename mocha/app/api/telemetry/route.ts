@@ -2,7 +2,9 @@
  * POST /api/telemetry — device ingest (PRD F-B4).
  * Body: TelemetryMessage & { sessionId?: string }. Without a sessionId the
  * message routes to the current (latest non-terminal) session.
- * 400 on validation failure; 202 { ok: true, counted } on success.
+ * 400 on validation failure; 202 { ok: true, counted, questState } on success.
+ * The firmware parses questState from the response body to mirror pause/stop
+ * on its screen and motor (F-D5).
  *
  * NOTE(hackathon scope): ingest is not authenticated — anything on the venue
  * LAN that knows a sessionId can post. Fine for the demo; add a per-device
@@ -52,7 +54,7 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json(
-      { ok: true, counted: result.counted },
+      { ok: true, counted: result.counted, questState: result.questState },
       { status: 202 },
     );
   } catch (error) {

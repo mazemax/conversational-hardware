@@ -218,14 +218,14 @@ describe('routing', () => {
     makeSession('b');
     const res = await postTelemetry(jsonRequest(movementMessage(1, 1000, { sessionId: 'b' })));
     expect(res.status).toBe(202);
-    expect(await res.json()).toEqual({ ok: true, counted: true });
+    expect(await res.json()).toEqual({ ok: true, counted: true, questState: 'active' });
   });
 
   it('falls back to the current session when sessionId is omitted', async () => {
     makeSession('older');
     const res = await postTelemetry(jsonRequest(movementMessage(1, 1000)));
     expect(res.status).toBe(202);
-    expect(await res.json()).toEqual({ ok: true, counted: true });
+    expect(await res.json()).toEqual({ ok: true, counted: true, questState: 'active' });
   });
 
   it('the current pointer skips terminal sessions', () => {
@@ -304,7 +304,7 @@ describe('mode match', () => {
       jsonRequest(movementMessage(1, 1000, { sessionId: 's', mode: 'explore' })),
     );
     expect(res.status).toBe(202);
-    expect(await res.json()).toEqual({ ok: true, counted: true });
+    expect(await res.json()).toEqual({ ok: true, counted: true, questState: 'active' });
     expect(session.engine.getState().progress).toBe(1);
   });
 
@@ -349,10 +349,29 @@ describe('ingest gating', () => {
 
     const res = await postTelemetry(jsonRequest(movementMessage(1, 1000, { sessionId: 's' })));
     expect(res.status).toBe(202);
-    expect(await res.json()).toEqual({ ok: true, counted: false });
+    expect(await res.json()).toEqual({ ok: true, counted: false, questState: 'paused' });
     expect(engine.getState().progress).toBe(0);
     // Nothing validated-and-counted → Mocha stays silent.
     expect(speakMock).not.toHaveBeenCalled();
+  });
+
+  it('responses carry questState so the device mirrors pause/stop (F-D5)', async () => {
+    const session = makeSession('s');
+    // Active → the handheld knows it may pulse the motor.
+    let res = await postTelemetry(jsonRequest(movementMessage(1, 1000, { sessionId: 's' })));
+    expect((await res.json()).questState).toBe('active');
+    // Paused → the firmware's update_quest_state() reads this from the body
+    // and gates its motor/screen even though the event was accepted.
+    session.engine.pause();
+    res = await postTelemetry(
+      jsonRequest({ type: 'orientation', pitchDeg: 1, rollDeg: 1, ts: 1000, inputSource: 'live', sessionId: 's' }),
+    );
+    expect((await res.json()).questState).toBe('paused');
+    session.engine.end();
+    res = await postTelemetry(
+      jsonRequest({ type: 'orientation', pitchDeg: 1, rollDeg: 1, ts: 2000, inputSource: 'live', sessionId: 's' }),
+    );
+    expect((await res.json()).questState).toBe('stopped');
   });
 
   it('a suppressed candidate is accepted, not counted, and triggers nothing', async () => {
@@ -361,7 +380,7 @@ describe('ingest gating', () => {
       jsonRequest(movementMessage(1, 1000, { sessionId: 's', suppressed: true })),
     );
     expect(res.status).toBe(202);
-    expect(await res.json()).toEqual({ ok: true, counted: false });
+    expect(await res.json()).toEqual({ ok: true, counted: false, questState: 'active' });
     expect(speakMock).not.toHaveBeenCalled();
   });
 
@@ -369,7 +388,7 @@ describe('ingest gating', () => {
     makeSession('s');
     await postTelemetry(jsonRequest(movementMessage(1, 10_000, { sessionId: 's' })));
     const res = await postTelemetry(jsonRequest(movementMessage(2, 10_500, { sessionId: 's' })));
-    expect(await res.json()).toEqual({ ok: true, counted: false });
+    expect(await res.json()).toEqual({ ok: true, counted: false, questState: 'active' });
   });
 
   it('telemetry inputSource updates the quest honesty field', async () => {

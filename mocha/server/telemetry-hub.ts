@@ -23,6 +23,7 @@ import type {
   InputSource,
   InteractionMode,
   QuestState,
+  QuestStateName,
   ServerEvent,
   TelemetryMessage,
 } from '@/lib/types';
@@ -350,7 +351,7 @@ export function handleQuestTransition(session: QuestSession, prev: QuestState): 
 // ---------------------------------------------------------------------------
 
 export type IngestResult =
-  | { ok: true; counted: boolean; sessionId: string | null }
+  | { ok: true; counted: boolean; sessionId: string | null; questState?: QuestStateName }
   | { ok: false; status: number; code: string; error: string };
 
 function resolveSession(
@@ -445,12 +446,24 @@ export function ingestTelemetry(
         );
       }
       broadcastDevice(deviceEvent(now), session.id);
-      return { ok: true, counted: result.counted, sessionId: session.id };
+      return {
+        ok: true,
+        counted: result.counted,
+        sessionId: session.id,
+        // The device firmware parses this to mirror pause/stop on its screen
+        // and motor (F-D5); without it the handheld never learns the state.
+        questState: result.state.state,
+      };
     }
     case 'orientation':
     case 'state': {
       broadcastDevice(deviceEvent(now), session?.id ?? null);
-      return { ok: true, counted: false, sessionId: session?.id ?? null };
+      return {
+        ok: true,
+        counted: false,
+        sessionId: session?.id ?? null,
+        questState: session?.engine.getState().state,
+      };
     }
   }
 }
