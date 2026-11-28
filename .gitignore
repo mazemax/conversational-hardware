@@ -17,3 +17,16 @@ e2e-*.png
 
 # hardware capture artifacts
 mocha/capture/
+
+# Mocha device firmware + local tooling
+esp-mosaico-bsp/
+agent-samples/
+backups/
+.venv/
+.mcp.json
+Copy-of-*.pdf
+firmware/*/build/
+firmware/*/managed_components/
+firmware/*/sdkconfig
+firmware/*/sdkconfig.old
+bridge/__pycache__/
