@@ -84,7 +84,8 @@ class ScoreGater:
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("--port", required=True, help="Serial port, e.g. COM10")
+    p.add_argument("--port", default="auto",
+                   help="Serial port, e.g. COM10; 'auto' scans for the Mocha firmware")
     p.add_argument("--baud", type=int, default=115200)
     p.add_argument("--url", default="http://localhost:3000",
                    help="Base URL of the Mocha app")
@@ -113,6 +114,41 @@ def post(url: str, session: str | None, payload: dict) -> bool:
         return False
 
 
+def find_mocha_port(baud: int = 115200, deadline_s: float = 2.5) -> str | None:
+    """Scan COM ports for the firmware's log signature (mocha_tilt/explore/turn).
+    Returns the first port that emits a recognizable line, else None."""
+    for n in range(1, 25):
+        port = f"COM{n}"
+        try:
+            ser = serial.Serial(port, baud, timeout=0.3)
+        except serial.SerialException:
+            continue
+        try:
+            ser.reset_input_buffer()
+            t0 = time.time()
+            while time.time() - t0 < 0.6:
+                raw = ser.readline()
+                if raw and b"mocha_" in raw:
+                    ser.close()
+                    return port
+        except serial.SerialException:
+            pass
+        finally:
+            try:
+                ser.close()
+            except Exception:
+                pass
+    return None
+
+
+def open_port_once(port: str, baud: int):
+    """Single attempt to open the serial port."""
+    ser = serial.Serial(port, baud, timeout=0.5)
+    time.sleep(0.2)
+    ser.reset_input_buffer()
+    return ser
+
+
 def main() -> None:
     args = parse_args()
     url = args.url.rstrip("/")
@@ -120,9 +156,6 @@ def main() -> None:
           f"{f' (session {args.session})' if args.session else ' (current session)'}")
     print("Relaying real device events as input_source 'live'. Ctrl+C to stop.")
 
-    ser = serial.Serial(args.port, args.baud, timeout=0.5)
-    time.sleep(0.2)
-    ser.reset_input_buffer()
     forwarded = dropped = 0
 
     def send_movement(seq: int, dur_ms: int) -> None:
@@ -140,42 +173,76 @@ def main() -> None:
 
     gater = ScoreGater(args.threshold, send_movement) if args.threshold else None
 
+    port = args.port
+    if port == "auto":
+        print("Scanning for the Mocha device…", flush=True)
+        found = find_mocha_port(args.baud)
+        if not found:
+            sys.exit("No Mocha firmware stream found on COM1-24. Is the device plugged in?")
+        port = found
+        print(f"Found Mocha device on {port}", flush=True)
+
     try:
+        attempts = 0
         while True:
-            raw = ser.readline()
-            if not raw:
+            if attempts >= 5:
+                print("  ! rescanning for the device (it may have replugged on a new port)…", flush=True)
+                found = find_mocha_port(args.baud)
+                if found:
+                    port = found
+                    print(f"  device found on {port}", flush=True)
+                attempts = 0
+            try:
+                ser = open_port_once(port, args.baud)
+            except serial.SerialException as error:
+                attempts += 1
+                print(f"  ! {port} unavailable ({error}). Retry {attempts}/5 in 2s…", flush=True)
+                time.sleep(2.0)
                 continue
-            line = raw.decode("utf-8", errors="replace").strip()
-            now = time.time()
+            attempts = 0
+            print(f"  connected on {port}", flush=True)
+            try:
+                while True:
+                    raw = ser.readline()
+                    if not raw:
+                        continue
+                    line = raw.decode("utf-8", errors="replace").strip()
+                    now = time.time()
 
-            m = SCORE.search(line)
-            if m and gater:
-                gater.feed(now, float(m.group(1)))
-                continue
+                    m = SCORE.search(line)
+                    if m and gater:
+                        gater.feed(now, float(m.group(1)))
+                        continue
 
-            m = EXPLORE_EVENT.search(line)
-            if m and not gater:
-                seq, dur = int(m.group(1)), int(m.group(2))
-                send_movement(seq, dur)
-                continue
+                    m = EXPLORE_EVENT.search(line)
+                    if m and not gater:
+                        seq, dur = int(m.group(1)), int(m.group(2))
+                        send_movement(seq, dur)
+                        continue
 
-            m = ORIENT.search(line)
-            if m:
-                post(url, args.session, {
-                    "type": "orientation",
-                    "pitchDeg": float(m.group(1)), "rollDeg": float(m.group(2)),
-                    "ts": round(now * 1000),
-                    "inputSource": "live",
-                })
-                continue
+                    m = ORIENT.search(line)
+                    if m:
+                        post(url, args.session, {
+                            "type": "orientation",
+                            "pitchDeg": float(m.group(1)), "rollDeg": float(m.group(2)),
+                            "ts": round(now * 1000),
+                            "inputSource": "live",
+                        })
+                        continue
 
-            if TURN_EVENT.search(line):
-                print(f"   (turn event, not mapped: {line[:70]})", flush=True)
+                    if TURN_EVENT.search(line):
+                        print(f"   (turn event, not mapped: {line[:70]})", flush=True)
+            except serial.SerialException as error:
+                attempts += 1
+                print(f"  ! serial link lost ({error}). Reconnecting…", flush=True)
+            finally:
+                try:
+                    ser.close()
+                except Exception:
+                    pass
     except KeyboardInterrupt:
         pass
-    finally:
-        ser.close()
-        print(f"\nBridge stopped. forwarded={forwarded} rejected={dropped}")
+    print(f"\nBridge stopped. forwarded={forwarded} rejected={dropped}")
 
 
 if __name__ == "__main__":
