@@ -6,7 +6,7 @@ import { playCue } from "@/lib/sound";
 import { useMochaStore } from "@/lib/store";
 import type { InteractionMode } from "@/lib/types";
 import { cn } from "@/lib/cn";
-import { springPop } from "./motion";
+import { popTween } from "./motion";
 import { PawStamp } from "./ParkDiary";
 
 /**
@@ -96,7 +96,7 @@ export default function ModeChip({
             onClick={() => void switchMode(m.id)}
             animate={selected && !reduced ? { scale: [1, 1.08, 1] } : { scale: 1 }}
             whileTap={reduced ? undefined : { scale: 0.94 }}
-            transition={springPop}
+            transition={popTween}
             className={cn(
               "rounded-full px-3 py-1 text-[13px] font-bold uppercase tracking-[0.08em]",
               selected

@@ -60,6 +60,19 @@ export const easeCreak = [0.6, 0.05, 0.3, 1] as const;
 /** Landmark pop-ins with a small overshoot — things growing out of the ground. */
 export const easeRoot = [0.34, 1.3, 0.5, 1] as const;
 
+/**
+ * Chip/pop keyframes — three-stop overshoot (1 → 1.08 → 1) as a TWEEN.
+ * framer-motion springs support only two keyframes, so multi-stop pops use
+ * easeRoot (whose built-in overshoot reads as springy). Never pair a 3+
+ * keyframe array with springPop — it throws and unmounts the page.
+ */
+export const popTween: Transition = {
+  type: "tween",
+  duration: 0.38,
+  times: [0, 0.45, 1],
+  ease: [...easeRoot],
+};
+
 /** Page-turn transition duration (§5). */
 export const pageTurnDuration = 0.7;
 

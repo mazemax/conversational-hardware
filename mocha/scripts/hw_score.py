@@ -84,6 +84,32 @@ def parse_capture(path: Path, g_scale: float = 1.0) -> list[Sample]:
     return samples
 
 
+def parse_score_capture(path: Path) -> list[tuple[float, float]]:
+    """Device-pipeline captures: extract the explore score from firmware lines
+    like 'mocha_explore: EXPLORE score=0.42 moving=1 bout=0'. The device IS the
+    pipeline under test, so the gate thresholds its own score stream."""
+    out: list[tuple[float, float]] = []
+    t0_ms: float | None = None
+    for raw in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            rec = json.loads(raw)
+        except json.JSONDecodeError:
+            continue
+        ts_ms, line = float(rec["ts"]), str(rec["line"])
+        if "score=" not in line:
+            continue
+        try:
+            score = float(line.split("score=")[1].split()[0])
+        except (IndexError, ValueError):
+            continue
+        if t0_ms is None:
+            t0_ms = ts_ms
+        out.append(((ts_ms - t0_ms) / 1000.0, score))
+    if len(out) < 5:
+        sys.exit("Too few EXPLORE score lines parsed. Is the explore firmware running?")
+    return out
+
+
 def _numbers(line: str) -> list[float]:
     """Extract floats from a line, accepting common separators/labels."""
     out: list[float] = []
@@ -193,6 +219,64 @@ def classify_segments(samples: list[Sample], threshold: float,
     return {"tp": tp, "tn": tn, "fp": fp, "fn": fn}
 
 
+def _load_labels(path: Path) -> list[tuple[float, float, str]]:
+    raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    segs = [(float(a), float(b), str(l)) for a, b, l in raw]
+    bad = [l for _, _, l in segs if l not in ("move", "still")]
+    if bad:
+        sys.exit(f"--labels entries must be 'move' or 'still', got: {bad}")
+    return segs
+
+
+def score_stream(args: argparse.Namespace,
+                 label_segs: list[tuple[float, float, str]] | None = None) -> None:
+    """Gate a device-pipeline capture: classify each EXPLORE-score sample by
+    the threshold, majority-vote per labeled/protocol segment, print the matrix."""
+    stream = parse_score_capture(args.capture)
+    total_s = stream[-1][0]
+    segs = label_segs or ground_truth_segments(
+        total_s, args.reps, args.move_s, args.still_s, SETTLE_S)
+    tp = tn = fp = fn = 0
+    for start, end, label in segs:
+        votes = {"move": 0, "still": 0}
+        for t, score in stream:
+            if start <= t < end:
+                votes["move" if score > args.threshold else "still"] += 1
+        predicted = "move" if votes["move"] > votes["still"] else "still"
+        if label == "move" and predicted == "move":
+            tp += 1
+        elif label == "move":
+            fn += 1
+        elif predicted == "move":
+            fp += 1
+        else:
+            tn += 1
+    move_total, still_total = tp + fn, tn + fp
+    move_ok = tp / move_total if move_total else 0.0
+    still_ok = tn / still_total if still_total else 0.0
+    peak_still = max((s for t, s in stream
+                      if any(l == "still" and a <= t < b for a, b, l in segs)), default=0.0)
+
+    print(f"Capture: {args.capture} (device-pipeline score stream)")
+    print(f"  score samples={len(stream)} span={total_s:.1f}s")
+    print(f"  segments: {len(segs)} ({move_total} move / {still_total} still)")
+    print()
+    print("Confusion matrix (per-segment majority vote on EXPLORE score):")
+    print(f"  move  classified correctly : {tp}/{move_total}  ({move_ok:.0%})")
+    print(f"  still classified correctly : {tn}/{still_total}  ({still_ok:.0%})")
+    print(f"  false movement on stillness: {fp}")
+    print(f"  missed movement            : {fn}")
+    print(f"  peak score during stillness: {peak_still:.3f} (threshold {args.threshold})")
+    print()
+    bar = 0.9
+    verdict = (
+        "CHOOSE EXPLORE -- device pipeline reliably separates movement from stillness"
+        if move_ok >= bar and still_ok >= bar and fp == 0
+        else "FALL BACK TO TILT -- device pipeline misses the 9/10 + zero-false-positive bar"
+    )
+    print(f"threshold={args.threshold} -> {verdict}")
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--capture", required=True, type=Path)
@@ -206,7 +290,21 @@ def main() -> None:
     p.add_argument("--min-bout-s", type=float, default=DEFAULT_MIN_BOUT_S)
     p.add_argument("--quiet-s", type=float, default=DEFAULT_QUIET_S)
     p.add_argument("--refractory-s", type=float, default=DEFAULT_REFRACTORY_S)
+    p.add_argument("--format", choices=["accel", "score"], default="accel",
+                   help="accel: re-derive movement from raw ax/ay/az lines (default). "
+                        "score: threshold the firmware's own EXPLORE score= stream — "
+                        "the device pipeline is under test.")
+    p.add_argument("--labels", type=Path, default=None,
+                   help="JSON file [[start_s, end_s, 'move'|'still'], ...] — ground truth "
+                        "for captures where the protocol timing wasn't followed exactly. "
+                        "Overrides the --reps protocol segmentation.")
     args = p.parse_args()
+
+    label_segs = _load_labels(args.labels) if args.labels else None
+
+    if args.format == "score":
+        score_stream(args, label_segs)
+        return
 
     samples = parse_capture(args.capture, g_scale=9.81 if args.g else 1.0)
     total_s = samples[-1].t

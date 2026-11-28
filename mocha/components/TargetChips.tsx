@@ -5,7 +5,7 @@ import { patchSession } from "@/lib/session";
 import { useMochaStore } from "@/lib/store";
 import type { InteractionMode, QuestState } from "@/lib/types";
 import { cn } from "@/lib/cn";
-import { springPop } from "./motion";
+import { popTween } from "./motion";
 
 /**
  * Target selector (UX spec §5-S2): paw-print chips 1–5, default 3 ("Three
@@ -70,7 +70,7 @@ export default function TargetChips({
             onClick={() => select(n)}
             whileTap={reduced ? undefined : { scale: 0.9 }}
             animate={selected && !reduced ? { scale: [1, 1.12, 1] } : { scale: 1 }}
-            transition={springPop}
+            transition={popTween}
             className={cn(
               "flex h-12 w-12 flex-col items-center justify-center rounded-2xl border",
               selected

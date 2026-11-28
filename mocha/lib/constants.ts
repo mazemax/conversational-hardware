@@ -1,10 +1,14 @@
 import type { InteractionMode } from '@/lib/types';
 
+// Default interaction for sessions started without an explicit mode. The
+// brief's preferred interaction is explore (carry-and-walk bouts, PRD §1), but
+// it ships only if the first hardware check verifies the motion pipeline on
+// the real device — until that gate passes, the proven tilt-and-return path
+// stays the default (implementation plan, Phase 0 decision gate).
 export const DEFAULT_INTERACTION_MODE: InteractionMode = 'tilt';
 
-// Recognition reference constants for the experimental explore mode
-// (carry-and-walk bouts — not part of the current PRD). The device would
-// enforce these; the engine re-checks refractory.
+// Recognition reference constants for explore mode (F-D2a). The device
+// enforces these; the engine re-checks refractory.
 export const EXPLORE_MOVEMENT_THRESHOLD = 0.5; // std-dev of high-passed |a|, m/s²
 export const EXPLORE_HOLD_MS = 3000;
 export const EXPLORE_STILL_MS = 1000;

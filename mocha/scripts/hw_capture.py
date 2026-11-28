@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ESP-Mosaico raw IMU capture — Phase 0 hardware check (implementation plan).
+"""ESP-Mosaico raw IMU capture -- Phase 0 hardware check (implementation plan).
 
 Streams lines from the device's serial port into a timestamped JSONL file for
 offline scoring by hw_score.py (the move-vs-still decision gate). Works with
@@ -52,7 +52,7 @@ def main() -> None:
     time.sleep(0.3)
     ser.reset_input_buffer()
 
-    print(f"Capturing {args.duration:.0f}s → {out}")
+    print(f"Capturing {args.duration:.0f}s -> {out}")
     print("Protocol: START STILL ~5s, then alternate walk ~5s / still ~5s, 10 reps.")
 
     t0 = time.time()
@@ -75,7 +75,7 @@ def main() -> None:
 
     ser.close()
     elapsed = time.time() - t0
-    print(f"Done: {lines} lines in {elapsed:.1f}s → {out}")
+    print(f"Done: {lines} lines in {elapsed:.1f}s -> {out}")
     print("Next: python scripts/hw_score.py --capture " + str(out))
 
 

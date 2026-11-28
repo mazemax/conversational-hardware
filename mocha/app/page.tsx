@@ -2,7 +2,8 @@
 
 import dynamic from "next/dynamic";
 import { motion, useReducedMotion } from "framer-motion";
-import { useRef, useState } from "react";import AmbientWorld from "@/components/AmbientWorld";
+import { useRef, useState } from "react";
+import AmbientWorld from "@/components/AmbientWorld";
 import KineticTitle from "@/components/KineticTitle";
 import MochaCharacter from "@/components/MochaCharacter";
 import { usePageTurn } from "@/components/PageTurn";
@@ -10,6 +11,7 @@ import SourceBadge from "@/components/SourceBadge";
 import StoryRibbon from "@/components/StoryRibbon";
 import { springPop } from "@/components/motion";
 import { startSession } from "@/lib/session";
+import { DEFAULT_INTERACTION_MODE } from "@/lib/constants";
 import { useEvents } from "@/lib/useEvents";
 import { useMochaStore } from "@/lib/store";
 import { cn } from "@/lib/cn";
@@ -48,7 +50,7 @@ export default function MeetMochaPage() {
     try {
       if (!session) {
         startNewSession(
-          await startSession({ target_movements: targetMovements, interaction_mode: "tilt", audioPath: "web" }),
+          await startSession({ target_movements: targetMovements, interaction_mode: DEFAULT_INTERACTION_MODE, audioPath: "web" }),
         );
       }
       go("/quest");
@@ -67,7 +69,7 @@ export default function MeetMochaPage() {
     setStarting(true);
     try {
       startNewSession(
-        await startSession({ target_movements: targetMovements, interaction_mode: "tilt", audioPath: "web" }),
+        await startSession({ target_movements: targetMovements, interaction_mode: DEFAULT_INTERACTION_MODE, audioPath: "web" }),
       );
       setHelloStarted(true);
     } catch (error) {
