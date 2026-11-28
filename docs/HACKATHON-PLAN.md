@@ -2,6 +2,33 @@
 
 Everyone works in parallel. Use the [four team checkpoints](#team-checkpoints) for the demo, recording and submission. All times are Malaysia time (MYT). **2:00 pm is the team's submission target.** Confirm the organiser’s deadline and submission requirements at the first checkpoint. The existing technical implementation plan remains the engineering reference.
 
+## Team checkpoints
+
+### 12:40 pm — Choose the demo
+
+- [ ] Test carry-and-explore on the actual ESP-Mosaico. Use it only if the current motion setup reliably distinguishes movement from stillness and can be reused without restarting.
+- [ ] If that check fails, commit to one deliberate tilt-and-return activity. Use Royal Quest as the story if it fits.
+- [ ] Tell the whole team which interaction goes into the demo, video and submission.
+- [ ] **Frankie** · Confirm the organiser’s submission requirements and deadline. Have the Mocha assets and recording setup ready.
+
+### 1:00 pm — Prove the live interaction
+
+- [ ] Mocha invites the participant to play.
+- [ ] A valid movement advances progress on screen and triggers an audible Agora response. Stillness leaves progress unchanged. For tilt-and-return, one complete cycle advances progress once.
+- [ ] **Frankie** · Lock the video script for the chosen interaction. Have the narration, slide draft, cover draft and submission copy ready for the verified recording.
+
+### 1:30 pm — Verify and record
+
+- [ ] Show that spoken pause holds progress even when the participant moves, resume picks up from the same point, and stop ends the activity. Mocha acknowledges the participant at the end.
+- [ ] Run the full demo three times on the setup you’ll use for judging.
+- [ ] **Frankie** · Record and check playback of a verified run with the participant’s movement, on-screen progress and Mocha’s response together. Have the slides, cover, project description and available form fields ready.
+
+### 2:00 pm — Publish and submit
+
+- [ ] **Software & Deployment** · Publish the public repo updates and setup instructions for the verified interaction. Send Frankie the repo link and a working demo URL if available.
+- [ ] **Frankie** · Upload the finished demo video. Assemble the cover, slides, project description, repo and any required files or links in the organiser’s form. Explain how Mocha gives people of different ages a reason to move, play and connect in a park they already use.
+- [ ] **Frankie** · Open all submitted links with judge-level access and check that they play or load. Submit and save confirmation if the portal is open. If it is still closed, have the package ready for the official submission window.
+
 ## Mocha vision and demo priorities
 
 What needs adjustment: The PRD describes Mocha primarily through a web-based storybook. Our original vision is a portable physical companion. The web application should amplify the physical experience, not become the product itself.
@@ -77,33 +104,6 @@ Own the demo story, recording, presentation materials and submission. Prepare th
 - [ ] Presentation, cover image and project description ready.
 - [ ] Public GitHub repository and setup instructions updated.
 - [ ] Required submission materials and links verified. Submission confirmation saved once the organiser’s portal accepts entries.
-
-## Team checkpoints
-
-### 12:40 pm — Choose the demo
-
-- [ ] Test carry-and-explore on the actual ESP-Mosaico. Use it only if the current motion setup reliably distinguishes movement from stillness and can be reused without restarting.
-- [ ] If that check fails, commit to one deliberate tilt-and-return activity. Use Royal Quest as the story if it fits.
-- [ ] Tell the whole team which interaction goes into the demo, video and submission.
-- [ ] **Frankie** · Confirm the organiser’s submission requirements and deadline. Have the Mocha assets and recording setup ready.
-
-### 1:00 pm — Prove the live interaction
-
-- [ ] Mocha invites the participant to play.
-- [ ] A valid movement advances progress on screen and triggers an audible Agora response. Stillness leaves progress unchanged. For tilt-and-return, one complete cycle advances progress once.
-- [ ] **Frankie** · Lock the video script for the chosen interaction. Have the narration, slide draft, cover draft and submission copy ready for the verified recording.
-
-### 1:30 pm — Verify and record
-
-- [ ] Show that spoken pause holds progress even when the participant moves, resume picks up from the same point, and stop ends the activity. Mocha acknowledges the participant at the end.
-- [ ] Run the full demo three times on the setup you’ll use for judging.
-- [ ] **Frankie** · Record and check playback of a verified run with the participant’s movement, on-screen progress and Mocha’s response together. Have the slides, cover, project description and available form fields ready.
-
-### 2:00 pm — Publish and submit
-
-- [ ] **Software & Deployment** · Publish the public repo updates and setup instructions for the verified interaction. Send Frankie the repo link and a working demo URL if available.
-- [ ] **Frankie** · Upload the finished demo video. Assemble the cover, slides, project description, repo and any required files or links in the organiser’s form. Explain how Mocha gives people of different ages a reason to move, play and connect in a park they already use.
-- [ ] **Frankie** · Open all submitted links with judge-level access and check that they play or load. Submit and save confirmation if the portal is open. If it is still closed, have the package ready for the official submission window.
 
 **Do not build:** multiple games, camera recognition, complex animations, user accounts, databases or elaborate websites.
 
