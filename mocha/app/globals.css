@@ -1,0 +1,112 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Mocha design tokens — docs/mocha-ux-specification.md §2.1 ("dusk garden").
+ * The quest happens at golden dusk: a deep indigo garden that warms toward
+ * gold as progress is made.
+ */
+
+:root {
+  --sky-top: #1b2145;
+  --sky-bottom: #4a3560;
+  --bg-panel: #242a47;
+  --gold: #f4b860;
+  --gold-hot: #ffd98e;
+  --mocha: #d9a066;
+  --cream: #fff3e0;
+  --leaf: #7fc8a9;
+  --blossom: #f49ac1;
+  --sky-blue: #7eb6ff;
+  --ember: #e15a5a;
+  --text-muted: #9aa0c3;
+  --rest: #6e7bb8;
+}
+
+body {
+  background: linear-gradient(
+    180deg,
+    var(--sky-top) 0%,
+    var(--sky-bottom) 100%
+  );
+  background-attachment: fixed;
+  color: var(--cream);
+  font-family: var(--font-body), system-ui, sans-serif;
+}
+
+/* ----------------------------------------------------------------------- */
+/* Append-only additions for the Mocha experience (UX spec §2, §3, §11).    */
+/* ----------------------------------------------------------------------- */
+
+/*
+ * Tailwind 3.4 cannot apply `/opacity` modifiers to `var()`-based colors
+ * (verified: those classes generate no CSS). The alpha variants used across
+ * components are defined here by hand, as plain CSS after the Tailwind
+ * layers so they are always emitted and win over the base utilities.
+ */
+.bg-panel\/60 { background-color: rgb(36 42 71 / 0.6); }
+.bg-panel\/70 { background-color: rgb(36 42 71 / 0.7); }
+.bg-panel\/80 { background-color: rgb(36 42 71 / 0.8); }
+.bg-panel\/88 { background-color: rgb(36 42 71 / 0.88); }
+.bg-panel\/95 { background-color: rgb(36 42 71 / 0.95); }
+.bg-sky-top\/40 { background-color: rgb(27 33 69 / 0.4); }
+.bg-sky-blue\/15 { background-color: rgb(126 182 255 / 0.15); }
+.bg-leaf\/15 { background-color: rgb(127 200 169 / 0.15); }
+.bg-gold\/15 { background-color: rgb(244 184 96 / 0.15); }
+.bg-gold\/20 { background-color: rgb(244 184 96 / 0.2); }
+.bg-gold\/30 { background-color: rgb(244 184 96 / 0.3); }
+.bg-rest\/10 { background-color: rgb(110 123 184 / 0.1); }
+.bg-rest\/15 { background-color: rgb(110 123 184 / 0.15); }
+.bg-rest\/25 { background-color: rgb(110 123 184 / 0.25); }
+.bg-rest\/30 { background-color: rgb(110 123 184 / 0.3); }
+.bg-rest\/40 { background-color: rgb(110 123 184 / 0.4); }
+.bg-muted\/30 { background-color: rgb(154 160 195 / 0.3); }
+.border-cream\/10 { border-color: rgb(255 243 224 / 0.1); }
+.border-cream\/15 { border-color: rgb(255 243 224 / 0.15); }
+.border-cream\/20 { border-color: rgb(255 243 224 / 0.2); }
+.border-cream\/30 { border-color: rgb(255 243 224 / 0.3); }
+.border-gold\/40 { border-color: rgb(244 184 96 / 0.4); }
+.border-gold\/50 { border-color: rgb(244 184 96 / 0.5); }
+.border-gold\/60 { border-color: rgb(244 184 96 / 0.6); }
+.border-leaf\/50 { border-color: rgb(127 200 169 / 0.5); }
+.border-rest\/40 { border-color: rgb(110 123 184 / 0.4); }
+.border-rest\/50 { border-color: rgb(110 123 184 / 0.5); }
+.border-rest\/60 { border-color: rgb(110 123 184 / 0.6); }
+.border-muted\/40 { border-color: rgb(154 160 195 / 0.4); }
+.border-ember\/50 { border-color: rgb(225 90 90 / 0.5); }
+.text-cream\/30 { color: rgb(255 243 224 / 0.3); }
+.text-cream\/80 { color: rgb(255 243 224 / 0.8); }
+.text-cream\/85 { color: rgb(255 243 224 / 0.85); }
+.text-cream\/90 { color: rgb(255 243 224 / 0.9); }
+.hover\:border-cream\/30:hover { border-color: rgb(255 243 224 / 0.3); }
+.hover\:border-gold\/40:hover { border-color: rgb(244 184 96 / 0.4); }
+.hover\:bg-rest\/25:hover { background-color: rgb(110 123 184 / 0.25); }
+
+/* Focus ring (§11): 2px gold outline + 4px offset on every control. */
+:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+::selection {
+  background: rgb(244 184 96 / 0.35);
+}
+
+/*
+ * Reduced motion (§3/§11, P0): CSS-level animations collapse to a single
+ * instant frame. Component motion is already reduced via framer-motion's
+ * useReducedMotion; this covers the few CSS-driven loops (caret pulse,
+ * badge pulse) so parity is total.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

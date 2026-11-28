@@ -1,0 +1,9 @@
+export const DEFAULT_TARGET_CYCLES = 3;
+export const MIN_TARGET_CYCLES = 1;
+export const MAX_TARGET_CYCLES = 5;
+export const CYCLE_REFRACTORY_MS = 1500;
+export const AGENT_START_WATCHDOG_MS = 15000;
+export const SSE_HEARTBEAT_MS = 15000;
+export const IDLE_NUDGE_MS = 20000;
+export const CHANNEL_PREFIX = "mocha-quest-";
+export const AGENT_NAME_PREFIX = "mocha_";
