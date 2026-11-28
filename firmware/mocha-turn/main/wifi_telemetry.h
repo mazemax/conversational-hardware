@@ -18,3 +18,6 @@ int wifi_telemetry_rssi(void);
 
 /* NULL when no session is set. */
 const char *wifi_telemetry_session(void);
+
+/* Quest state echoed by the server ("active", "paused", ...); "" until known. */
+const char *wifi_telemetry_quest_state(void);

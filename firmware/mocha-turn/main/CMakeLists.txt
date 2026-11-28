@@ -1,4 +1,4 @@
-idf_component_register(SRCS "main.c" "explore.c" "telemetry.c" "tilt.c" "usb_console.c" "wifi_telemetry.c"
+idf_component_register(SRCS "main.c" "explore.c" "telemetry.c" "tilt.c" "ui.c" "usb_console.c" "wifi_telemetry.c"
                        INCLUDE_DIRS "." "tusb"
                        PRIV_REQUIRES esp_driver_gpio esp_timer esp_wifi esp_netif esp_event nvs_flash esp_http_client)
 
