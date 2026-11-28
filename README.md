@@ -1,8 +1,82 @@
-# Mocha Park Challenge
+<div align="center">
+
+<img src="docs/mocha-hero.png" alt="Mocha the dog standing in a park afternoon, next to the title Mocha Park Challenge" width="880">
+
+<br>
+
+<img src="docs/icons/paw.svg" width="28" height="28" alt="">
+&nbsp;&nbsp;
+<img src="docs/icons/voice.svg" width="28" height="28" alt="">
+&nbsp;&nbsp;
+<img src="docs/icons/chip.svg" width="28" height="28" alt="">
+&nbsp;&nbsp;
+<img src="docs/icons/bridge.svg" width="28" height="28" alt="">
+
+<br><br>
+
+<a href="mocha/"><img alt="Next.js 16" src="https://img.shields.io/badge/Next.js-16-111111?style=for-the-badge&logo=nextdotjs&logoColor=white"></a>
+<a href="mocha/"><img alt="React 19" src="https://img.shields.io/badge/React-19-149ECA?style=for-the-badge&logo=react&logoColor=white"></a>
+<a href="mocha/"><img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5-3178C6?style=for-the-badge&logo=typescript&logoColor=white"></a>
+<a href="firmware/mocha-turn/"><img alt="ESP-IDF" src="https://img.shields.io/badge/ESP--IDF-v6.2-E7352D?style=for-the-badge&logo=espressif&logoColor=white"></a>
+<a href="bridge/bridge.py"><img alt="Python" src="https://img.shields.io/badge/Python-3-3776AB?style=for-the-badge&logo=python&logoColor=white"></a>
+
+</div>
+
+<br>
+
+<table>
+<tr>
+<td width="240" valign="top">
+<img src="docs/mocha-dog.svg" width="220" alt="Mocha the dog, the idle pose drawn by MochaCharacter">
+</td>
+<td valign="top">
 
 A short park activity you can hold in your hand. Mocha, a playful companion on an ESP-Mosaico, notices when you walk and when you stand still, shows that on a park screen, and answers in Agora's voice. You can ask her to pause, resume, or stop.
 
-This repository is the Mocha Park Challenge delivery for the Physical AI Hackathon. The app lives in [`mocha/`](mocha/). An earlier fitness-coach prototype, RepRoar, remains in [`reproar/`](reproar/) and is not this delivery.
+This repository is the Mocha Park Challenge delivery for the Physical AI Hackathon. The portrait is the same drawing the park page uses in [`mocha/components/MochaCharacter.tsx`](mocha/components/MochaCharacter.tsx). The app lives in [`mocha/`](mocha/). An earlier fitness-coach prototype, RepRoar, remains in [`reproar/`](reproar/).
+
+</td>
+</tr>
+</table>
+
+## Architecture
+
+<img src="docs/icons/chip.svg" width="22" height="22" alt=""> The participant starts the park page. That page asks the Mocha server to open a quest and start Agora. Walking, tilting, or holding still is recognised on the handheld. Those events reach the server over USB through `bridge.py`, or over Wi-Fi when the board is connected and has a server URL. The server pushes progress to the page and tells Agora what to say. Spoken pause, resume, and stop come back as tool calls only when `MOCHA_PUBLIC_BASE_URL` is a URL Agora can reach.
+
+<div align="center">
+
+<img src="docs/mocha-park-challenge-architecture.svg" alt="Architecture: participant, mocha-turn handheld, USB bridge, Mocha server, park page, and Agora ConvoAI" width="640">
+
+</div>
+
+## Tech stack
+
+<table>
+<tr>
+<td width="48" valign="top"><img src="docs/icons/paw.svg" width="32" alt=""></td>
+<td valign="top"><strong>Park app</strong> in <a href="mocha/"><code>mocha/</code></a><br>Next.js 16, React 19, TypeScript, Tailwind CSS 3, Zustand, Framer Motion. Node.js 22 or newer, pnpm. Tests with Vitest.</td>
+</tr>
+<tr>
+<td valign="top"><img src="docs/icons/voice.svg" width="32" alt=""></td>
+<td valign="top"><strong>Voice</strong><br>Agora Conversational AI. Speech-to-text is Deepgram nova-3, the persona model is OpenAI gpt-4o-mini, and speech is MiniMax <code>speech-2.6-turbo</code>. Agora hosts those models. The browser uses Agora RTC for the microphone and Mocha's voice, and RTM for listening, thinking, and speaking.</td>
+</tr>
+<tr>
+<td valign="top"><img src="docs/icons/paw.svg" width="32" alt=""></td>
+<td valign="top"><strong>Quest state</strong><br>An in-memory session map inside the Next.js server. There is no database.</td>
+</tr>
+<tr>
+<td valign="top"><img src="docs/icons/chip.svg" width="32" alt=""></td>
+<td valign="top"><strong>Handheld</strong> in <a href="firmware/mocha-turn/"><code>firmware/mocha-turn/</code></a><br>ESP-IDF <code>release/v6.2</code> on an ESP32-S31 (ESP-Mosaico CoreBoard V1.2), the onboard BMI270 IMU, and the vibration motor.</td>
+</tr>
+<tr>
+<td valign="top"><img src="docs/icons/bridge.svg" width="32" alt=""></td>
+<td valign="top"><strong>USB bridge</strong> in <a href="bridge/bridge.py"><code>bridge/bridge.py</code></a><br>Python 3 and pyserial. It reads the USB console and posts telemetry.</td>
+</tr>
+<tr>
+<td valign="top"><img src="docs/icons/chip.svg" width="32" alt=""></td>
+<td valign="top"><strong>Device setup in the page</strong><br>Web Serial in Chrome or Edge, plus <code>GET /api/network</code> for a LAN address the board can reach.</td>
+</tr>
+</table>
 
 ## What a session does
 

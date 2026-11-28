@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Handheld">
+  <rect x="8" y="8" width="16" height="16" rx="3" fill="#6FB35F"/>
+  <rect x="12" y="12" width="8" height="8" rx="1.5" fill="#FFFDF5"/>
+  <path d="M12 8 V4 M16 8 V4 M20 8 V4 M12 28 v-4 M16 28 v-4 M20 28 v-4 M8 12 H4 M8 16 H4 M8 20 H4 M28 12 h-4 M28 16 h-4 M28 20 h-4" stroke="#2F2A3A" stroke-width="1.6" stroke-linecap="round"/>
+</svg>
