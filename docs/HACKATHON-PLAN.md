@@ -62,41 +62,49 @@ Let's use the two-hour checklist for execution and retain the detailed specifica
 
 ### Person 1 — Yusuf: Hardware (0/6)
 
+ESP-Mosaico detects real physical movement.
+
 - [ ] **By 1:15 pm** · Power up and connect ESP-Mosaico.
 - [ ] **By 1:15 pm** · Read live accelerometer and gyroscope data.
-- [ ] **By 1:15 pm** · Check carry-and-explore with Max and choose the one demo interaction.
-- [ ] **By 1:45 pm** · Send live events for the selected interaction to Max.
-- [ ] **By 2:10 pm** · Verify motion detection five times in a row. Stillness must leave progress unchanged. For tilt-and-return, verify that one deliberate cycle advances progress once.
-- [ ] **By 2:10 pm** · Secure the hardware for recording and judging.
+- [ ] **By 1:15 pm** · At the first hardware check, alternate between carrying Mocha in motion and holding her still. Choose the exploration challenge only if the current motion pipeline reliably distinguishes the two and can be reused without restarting. Otherwise, choose the existing deliberate tilt-and-return activity.
+- [ ] **By 1:45 pm** · Send live motion events for the selected interaction to Max.
+- [ ] **By 2:10 pm** · Verify motion detection five times in a row. Stillness must leave progress unchanged. For the fallback, each deliberate tilt-and-return must advance progress once.
+- [ ] **By 2:10 pm** · Secure hardware for the physical demonstration.
 
 ### Person 2 — Agora Conversational AI (0/6)
 
-- [ ] **By 1:15 pm** · Configure the Agora voice agent and check two-way audio.
-- [ ] **By 1:45 pm** · Set Mocha’s personality and voice.
-- [ ] **By 1:45 pm** · Have Mocha invite the participant to play.
+Mocha speaks, listens and responds to physical events.
+
+- [ ] **By 1:15 pm** · Configure Agora voice agent.
+- [ ] **By 1:45 pm** · Set Mocha's personality and voice.
+- [ ] **By 1:45 pm** · Enable two-way conversation and have Mocha invite the participant to play.
 - [ ] **By 1:45 pm** · Trigger an audible Agora response when a real motion event advances the activity.
 - [ ] **By 2:10 pm** · Connect spoken pause, resume and stop to the activity state with Max.
 - [ ] **By 2:10 pm** · Test the full conversation, including Mocha acknowledging the participant at the end.
 
 ### Person 3 — Max: Software & Deployment (0/6)
 
-- [ ] **By 1:15 pm** · Agree on the interaction and motion event format with Yusuf.
+Connect hardware, AI and a deployable interface.
+
+- [ ] **By 1:15 pm** · Agree on the selected interaction and its motion event format with Yusuf.
 - [ ] **By 1:45 pm** · Use one activity state to drive progress, on-screen feedback and Agora responses.
-- [ ] **By 2:10 pm** · Count valid movement only while active. Hold progress during pause, resume from that point and end the activity on stop.
-- [ ] **By 2:10 pm** · Show activity progress, hardware connection and simple Mocha expressions in the web interface.
-- [ ] **By 2:40 pm** · Publish the public repo update and README setup instructions. Send the URL to Frankie.
-- [ ] **By 2:40 pm** · If deployment is feasible, send Frankie a tested demo URL.
+- [ ] **By 2:10 pm** · Count valid movement only while the activity is active. Hold progress during pause, resume from that point and end the activity on stop.
+- [ ] **By 2:10 pm** · Show Mocha’s expressions, activity progress and live hardware connection status in the web interface.
+- [ ] **By 2:40 pm** · Deploy working application and test URL, if feasible.
+- [ ] **By 2:40 pm** · Update public GitHub repository and setup instructions.
 
-### Person 4 — Frankie: Experience, Video & Submission (0/8)
+### Person 4 — Frankie: Experience & Presentation (0/8)
 
-- [ ] **By 1:15 pm** · Check the organiser’s form, deadline and any posted upload rules.
-- [ ] **By 1:15 pm** · Gather Mocha assets and check recording framing and audio.
-- [ ] **By 1:45 pm** · Draft the slides and project description for the chosen interaction.
-- [ ] **By 1:45 pm** · Prepare the demo narration and opening and closing lines.
-- [ ] **By 2:10 pm** · Capture the verified interaction, check playback and take a real screenshot.
-- [ ] **By 2:40 pm** · Finalise and share the presentation. Upload the video if using it and verify at least one demo link.
-- [ ] **By 2:40 pm** · Fill the form with Max’s public repo URL, the presentation, the demo link or links, and any optional materials ready to share.
-- [ ] **By 3:00 pm** · Check access to every link, submit when the portal accepts entries and save confirmation.
+Make the innovation tangible and compelling.
+
+- [ ] **By 1:45 pm** · Finalise the Park Challenge script for the chosen interaction. Use Royal Quest as the story if it fits the tilt-and-return fallback.
+- [ ] **By 1:15 pm** · Prepare authentic Mocha images and character assets.
+- [ ] **By 1:15 pm** · Prepare the handheld device or a simple mock-up for the chosen interaction.
+- [ ] **By 2:40 pm** · Create four presentation slides.
+- [ ] **By 1:45 pm** · Prepare video opening, narration and closing.
+- [ ] **By 2:10 pm** · Record the participant’s movement, on-screen progress and Agora’s response together. Explain how a familiar park space can invite people of different ages to move, play and connect.
+- [ ] **By 2:40 pm** · Edit and upload two-minute video.
+- [ ] **By 3:00 pm** · Prepare cover image and complete submission form.
 
 ## Minimum success criteria
 
