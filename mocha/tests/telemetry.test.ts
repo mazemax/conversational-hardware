@@ -64,7 +64,7 @@ function movementMessage(
   return {
     type: 'movement',
     seq,
-    mode: 'tilt',
+    mode: 'explore',
     ts,
     inputSource: 'live',
     meta: { durationMs: 3500 },
@@ -108,7 +108,7 @@ describe('validateTelemetryMessage', () => {
       validateTelemetryMessage({
         type: 'movement',
         seq: 2,
-        mode: 'tilt',
+        mode: 'explore',
         ts: 1000,
         inputSource: 'live',
         meta: { tiltDeg: 32, durationMs: 1500 },
@@ -450,7 +450,7 @@ describe('SSE fan-out', () => {
     await readUntil(reader, (text) => text.includes('event: hello'));
 
     ingestTelemetry(
-      { type: 'movement', seq: 1, mode: 'tilt', ts: 1000, inputSource: 'live', meta: { durationMs: 3500 } } as MovementEvent,
+      { type: 'movement', seq: 1, mode: 'explore', ts: 1000, inputSource: 'live', meta: { durationMs: 3500 } } as MovementEvent,
       's',
     );
 

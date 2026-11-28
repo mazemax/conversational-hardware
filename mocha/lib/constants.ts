@@ -1,11 +1,12 @@
 import type { InteractionMode } from '@/lib/types';
 
-// Default interaction for sessions started without an explicit mode. The
-// brief's preferred interaction is explore (carry-and-walk bouts, PRD §1), but
-// it ships only if the first hardware check verifies the motion pipeline on
-// the real device — until that gate passes, the proven tilt-and-return path
-// stays the default (implementation plan, Phase 0 decision gate).
-export const DEFAULT_INTERACTION_MODE: InteractionMode = 'tilt';
+// Default interaction for sessions started without an explicit mode. Explore
+// (carry-and-walk) is the brief's preferred interaction and became the default
+// after the first hardware check passed on the real ESP-Mosaico (implementation
+// plan Phase 0 gate, 3/3 move + 3/3 still, zero false movement at threshold
+// 0.30-0.40). Tilt-and-return remains as the sanctioned fallback (PATCH mode
+// switch while idle).
+export const DEFAULT_INTERACTION_MODE: InteractionMode = 'explore';
 
 // Recognition reference constants for explore mode (F-D2a). The device
 // enforces these; the engine re-checks refractory.

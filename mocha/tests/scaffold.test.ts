@@ -27,7 +27,7 @@ describe("scaffold constants", () => {
   });
 
   it("defaults to the tilt interaction mode (the PRD's challenge)", () => {
-    expect(DEFAULT_INTERACTION_MODE).toBe("tilt");
+    expect(DEFAULT_INTERACTION_MODE).toBe("explore");
   });
 
   it("ships the explore recognition reference constants", () => {

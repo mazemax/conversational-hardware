@@ -28,7 +28,7 @@ function movement(seq: number, ts: number, overrides: Partial<MovementEvent> = {
   return {
     type: 'movement',
     seq,
-    mode: 'tilt',
+    mode: 'explore',
     ts,
     inputSource: 'live',
     meta: { tiltDeg: 32, durationMs: 1500 },
@@ -67,13 +67,13 @@ describe('clampTarget', () => {
 });
 
 describe('interaction mode', () => {
-  it('defaults to the tilt mode and carries it through transitions', () => {
+  it('defaults to the explore mode and carries it through transitions', () => {
     const { engine } = makeEngine();
     expect(engine.getState().interactionMode).toBe(DEFAULT_INTERACTION_MODE);
     engine.start();
-    expect(engine.getState().interactionMode).toBe('tilt');
+    expect(engine.getState().interactionMode).toBe('explore');
     engine.pause();
-    expect(engine.getState().interactionMode).toBe('tilt');
+    expect(engine.getState().interactionMode).toBe('explore');
   });
 
   it('carries an explicitly created mode on every emitted state', () => {

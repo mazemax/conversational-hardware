@@ -88,13 +88,14 @@ describe('POST /api/session', () => {
     expect(json.agentId).toBe('agent-1');
     expect(json.persona).toBe('Mocha');
     expect(json.target).toBe(3);
-    // Default interaction mode is tilt (the PRD's challenge).
-    expect(json.interactionMode).toBe('tilt');
+    // Default interaction mode is explore (the brief's preferred interaction;
+    // the hardware decision gate passed on the real device).
+    expect(json.interactionMode).toBe('explore');
 
     const stored = getSession(json.sessionId as string);
     expect(stored?.agentId).toBe('agent-1');
     expect(stored?.engine.getState().state).toBe('active');
-    expect(stored?.engine.getState().interactionMode).toBe('tilt');
+    expect(stored?.engine.getState().interactionMode).toBe('explore');
   });
 
   it('accepts an explicit interaction_mode + target_movements', async () => {
@@ -215,7 +216,7 @@ describe('GET /api/session/[id]', () => {
     expect(state.state).toBe('active');
     expect(state.target).toBe(4);
     expect(state.progress).toBe(0);
-    expect(state.interactionMode).toBe('tilt');
+    expect(state.interactionMode).toBe('explore');
   });
 
   it('404s on an unknown id', async () => {
@@ -328,32 +329,32 @@ describe('PATCH /api/session/[id] — mode switch', () => {
   it('re-keys the mode while idle without touching activity state', async () => {
     const id = await idleSession();
 
-    const res = await patchSession(id, { interaction_mode: 'explore' });
+    const res = await patchSession(id, { interaction_mode: 'tilt' });
     expect(res.status).toBe(200);
     const state = await res.json();
-    expect(state.interactionMode).toBe('explore');
+    expect(state.interactionMode).toBe('tilt');
     expect(state.state).toBe('idle');
     expect(state.progress).toBe(0);
 
     // The re-keyed mode is what a restarted activity carries.
     const engine = getSession(id)!.engine;
     engine.start();
-    expect(engine.getState().interactionMode).toBe('explore');
+    expect(engine.getState().interactionMode).toBe('tilt');
   });
 
   it('is rejected with 409 while the activity is active (or paused)', async () => {
     const { json } = await startSession({});
     const id = json.sessionId as string;
 
-    const active = await patchSession(id, { interaction_mode: 'explore' });
+    const active = await patchSession(id, { interaction_mode: 'tilt' });
     expect(active.status).toBe(409);
     expect((await active.json()).code).toBe('ILLEGAL_TRANSITION');
-    expect(getSession(id)?.engine.getState().interactionMode).toBe('tilt');
+    expect(getSession(id)?.engine.getState().interactionMode).toBe('explore');
 
     await patchSession(id, { action: 'pause' });
-    const paused = await patchSession(id, { interaction_mode: 'explore' });
+    const paused = await patchSession(id, { interaction_mode: 'tilt' });
     expect(paused.status).toBe(409);
-    expect(getSession(id)?.engine.getState().interactionMode).toBe('tilt');
+    expect(getSession(id)?.engine.getState().interactionMode).toBe('explore');
   });
 
   it('is rejected with 409 from terminal states', async () => {
@@ -361,9 +362,9 @@ describe('PATCH /api/session/[id] — mode switch', () => {
     const id = json.sessionId as string;
     await patchSession(id, { action: 'end' }); // stopped — terminal, no reset
 
-    const res = await patchSession(id, { interaction_mode: 'explore' });
+    const res = await patchSession(id, { interaction_mode: 'tilt' });
     expect(res.status).toBe(409);
-    expect(getSession(id)?.engine.getState().interactionMode).toBe('tilt');
+    expect(getSession(id)?.engine.getState().interactionMode).toBe('explore');
   });
 
   it('400s on an invalid interaction_mode', async () => {
@@ -371,7 +372,7 @@ describe('PATCH /api/session/[id] — mode switch', () => {
     const res = await patchSession(id, { interaction_mode: 'warp' });
     expect(res.status).toBe(400);
     expect((await res.json()).code).toBe('INVALID_REQUEST');
-    expect(getSession(id)?.engine.getState().interactionMode).toBe('tilt');
+    expect(getSession(id)?.engine.getState().interactionMode).toBe('explore');
   });
 
   it('404s on an unknown session', async () => {
