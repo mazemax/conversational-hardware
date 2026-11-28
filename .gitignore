@@ -1,0 +1,15 @@
+# Reference clone of the official Agora quickstart (contains .env.local with credentials)
+quickstart-nextjs/
+
+# RepRoar app
+reproar/node_modules/
+reproar/.next/
+reproar/out/
+reproar/.env.local
+reproar/coverage/
+reproar/*.tsbuildinfo
+
+# Test / proof artifacts
+scripts/__pycache__/
+baseline-*.png
+*.log
