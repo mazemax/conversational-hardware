@@ -9,6 +9,7 @@ import MochaCharacter from "@/components/MochaCharacter";
 import { usePageTurn } from "@/components/PageTurn";
 import SourceBadge from "@/components/SourceBadge";
 import StoryRibbon from "@/components/StoryRibbon";
+import { DeviceSetupHost } from "@/components/DeviceSetup";
 import { springPop } from "@/components/motion";
 import { startSession } from "@/lib/session";
 import { DEFAULT_INTERACTION_MODE } from "@/lib/constants";
@@ -135,6 +136,7 @@ export default function MeetMochaPage() {
               say hello first
             </button>
           )}
+          <DeviceSetupHost />
         </div>
 
         <StoryRibbon mode={interactionMode} className="mt-6 w-full max-w-2xl" />
