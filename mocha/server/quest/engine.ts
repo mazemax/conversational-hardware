@@ -7,22 +7,32 @@
  * { ok: false, reason } — never throw, because voice tools call these at
  * awkward times.
  *
+ * Counting semantics are mode-agnostic: one validated movement event per
+ * real movement, active-only, seq-monotonic, refractory-gated — identical
+ * for tilt (tilt-and-return, the PRD's challenge) and explore (walk bouts,
+ * experimental). The interaction mode is carried on the state for the
+ * persona/trigger skin and the telemetry mode check, never for counting.
+ *
  * Transition table:
  *   idle ──start──► active ──target reached──► completed
  *   active ──pause──► paused ──resume──► active
  *   active|paused ──end──► stopped
  *   completed|stopped ──reset──► idle
+ *   idle ──set interaction_mode──► idle (re-keyed — the only state from
+ *   which the interaction mode may change)
  */
 import {
-  CYCLE_REFRACTORY_MS,
-  DEFAULT_TARGET_CYCLES,
-  MAX_TARGET_CYCLES,
-  MIN_TARGET_CYCLES,
+  DEFAULT_INTERACTION_MODE,
+  DEFAULT_TARGET_MOVEMENTS,
+  MAX_TARGET_MOVEMENTS,
+  MIN_TARGET_MOVEMENTS,
+  MOVEMENT_REFRACTORY_MS,
 } from '@/lib/constants';
 import type {
   AudioPath,
-  CycleEvent,
   InputSource,
+  InteractionMode,
+  MovementEvent,
   QuestState,
   QuestStateName,
 } from '@/lib/types';
@@ -49,11 +59,12 @@ export interface CountResult {
 export interface QuestEngineOptions {
   sessionId: string;
   target?: number;
+  interactionMode?: InteractionMode;
   inputSource?: InputSource;
   audioPath?: AudioPath;
   /** Injectable clock (ms). Defaults to Date.now. */
   now?: () => number;
-  /** Injectable refractory window (ms). Defaults to CYCLE_REFRACTORY_MS. */
+  /** Injectable refractory window (ms). Defaults to MOVEMENT_REFRACTORY_MS. */
   refractoryMs?: number;
 }
 
@@ -65,9 +76,11 @@ export interface QuestEngine {
   end(): TransitionResult;
   reset(): TransitionResult;
   setTarget(target: number): TransitionResult;
+  /** Mode switch — legal only while idle; re-keys the story skin. */
+  setInteractionMode(mode: InteractionMode): TransitionResult;
   setInputSource(source: InputSource): QuestState;
   setAudioPath(path: AudioPath): QuestState;
-  countCycle(event: CycleEvent): CountResult;
+  countMovement(event: MovementEvent): CountResult;
 }
 
 /** Legal transitions: state → event → next state. Anything absent is illegal. */
@@ -82,32 +95,33 @@ const TRANSITIONS: Readonly<
 };
 
 export function clampTarget(target: number): number {
-  if (!Number.isFinite(target)) return DEFAULT_TARGET_CYCLES;
+  if (!Number.isFinite(target)) return DEFAULT_TARGET_MOVEMENTS;
   return Math.min(
-    MAX_TARGET_CYCLES,
-    Math.max(MIN_TARGET_CYCLES, Math.round(target)),
+    MAX_TARGET_MOVEMENTS,
+    Math.max(MIN_TARGET_MOVEMENTS, Math.round(target)),
   );
 }
 
 export function createQuestEngine(options: QuestEngineOptions): QuestEngine {
   const now = options.now ?? (() => Date.now());
-  const refractoryMs = options.refractoryMs ?? CYCLE_REFRACTORY_MS;
+  const refractoryMs = options.refractoryMs ?? MOVEMENT_REFRACTORY_MS;
   const createdAt = now();
 
   let state: QuestState = {
     sessionId: options.sessionId,
     state: 'idle',
+    interactionMode: options.interactionMode ?? DEFAULT_INTERACTION_MODE,
     progress: 0,
-    target: clampTarget(options.target ?? DEFAULT_TARGET_CYCLES),
+    target: clampTarget(options.target ?? DEFAULT_TARGET_MOVEMENTS),
     inputSource: options.inputSource ?? 'live',
     audioPath: options.audioPath ?? 'web',
     createdAt,
     updatedAt: createdAt,
   };
 
-  /** Highest cycle seq accepted so far (counted or suppressed). */
+  /** Highest movement seq accepted so far (counted or suppressed). */
   let lastSeq: number | null = null;
-  /** Device-reported ts of the last counted cycle (refractory reference). */
+  /** Device-reported ts of the last counted movement (refractory reference). */
   let lastCountedTs: number | null = null;
 
   /** Fresh copy so callers can never mutate engine internals. */
@@ -141,7 +155,7 @@ export function createQuestEngine(options: QuestEngineOptions): QuestEngine {
     return { ok: true, state: snapshot(patch) };
   }
 
-  function countCycle(event: CycleEvent): CountResult {
+  function countMovement(event: MovementEvent): CountResult {
     // 1. Monotonic seq — a repeated or out-of-order seq is a retransmission
     //    (F-D8 resync) and must never double-count.
     if (lastSeq !== null && event.seq <= lastSeq) {
@@ -175,7 +189,7 @@ export function createQuestEngine(options: QuestEngineOptions): QuestEngine {
       };
     }
 
-    // 4. Refractory window between counted cycles, measured on the device's
+    // 4. Refractory window between counted movements, measured on the device's
     //    event timestamps so a buffered burst (F-D8) keeps real spacing.
     if (lastCountedTs !== null && event.ts - lastCountedTs < refractoryMs) {
       return {
@@ -219,6 +233,21 @@ export function createQuestEngine(options: QuestEngineOptions): QuestEngine {
     };
   }
 
+  function setInteractionMode(mode: InteractionMode): TransitionResult {
+    // The mode is chosen at session start and may only change while idle —
+    // never mid-activity. Progress and event bookkeeping are
+    // untouched either way.
+    if (state.state !== 'idle') {
+      return {
+        ok: false,
+        reason: `illegal transition: set interaction_mode from ${state.state}`,
+        state: current(),
+      };
+    }
+    if (mode === state.interactionMode) return { ok: true, state: current() };
+    return { ok: true, state: snapshot({ interactionMode: mode }) };
+  }
+
   function setInputSource(source: InputSource): QuestState {
     if (source === state.inputSource) return current();
     return snapshot({ inputSource: source });
@@ -237,8 +266,9 @@ export function createQuestEngine(options: QuestEngineOptions): QuestEngine {
     end: () => transition('end'),
     reset: () => transition('reset'),
     setTarget,
+    setInteractionMode,
     setInputSource,
     setAudioPath,
-    countCycle,
+    countMovement,
   };
 }

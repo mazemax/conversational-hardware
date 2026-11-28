@@ -42,19 +42,19 @@ export default function RestOverlay() {
           className="pointer-events-none fixed left-1/2 top-20 z-40 -translate-x-1/2"
           role="status"
         >
-          <div className="pointer-events-auto flex items-center gap-4 rounded-2xl border border-rest/50 bg-panel/95 px-5 py-3 shadow-xl backdrop-blur">
-            <span className="flex items-center gap-2 text-sm font-bold uppercase tracking-[0.1em] text-rest">
+          <div className="pointer-events-auto flex items-center gap-4 rounded-2xl border border-rest/50 bg-panel/95 px-5 py-3 shadow-panel backdrop-blur">
+            <span className="flex items-center gap-2 text-sm font-bold uppercase tracking-[0.1em] text-rest-ink">
               <motion.span
                 className="h-2 w-2 rounded-full bg-rest"
                 animate={{ opacity: [1, 0.4, 1] }}
                 transition={{ duration: 2.5, repeat: Infinity, ease: "easeInOut" }}
               />
-              Resting — the garden will wait
+              Resting — the park will wait
             </span>
             <button
               type="button"
               onClick={resume}
-              className="rounded-full bg-rest px-4 py-1.5 text-xs font-bold uppercase tracking-[0.08em] text-cream"
+              className="rounded-full bg-rest px-4 py-1.5 text-xs font-bold uppercase tracking-[0.08em] text-ink"
             >
               Resume
             </button>

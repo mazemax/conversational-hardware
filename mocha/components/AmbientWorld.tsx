@@ -6,15 +6,18 @@ import { questWarmth, useMochaStore } from "@/lib/store";
 import { cn } from "@/lib/cn";
 
 /**
- * Ambient World (UX spec §13) — ONE canvas rAF loop behind everything.
- * Four parallax layers (sky, hills, trees, grass) drifting ±10px with the
- * pointer plus an autonomous sine sway; ~30 pooled fireflies (cap 60); a
- * pollen energy column behind Mocha ∝ speakingLevel; sky warmth bound to the
- * gate stage (§2.1 stage-0 → stage-3 interpolation). S4 adds falling petals
- * and a fountain sparkle. Reduced motion → static gradient only.
+ * Ambient World (UX spec §14) — ONE canvas rAF loop behind everything.
+ * Park-day scene: four parallax layers (sky, hills, trees, grass) drifting
+ * ±10px with the pointer plus an autonomous sine sway; a warm sun; clouds at
+ * three depths; ~10 butterflies (cap 20) that wander, flee the cursor and
+ * regroup after 2s; one dandelion shedding ~6 seeds/min; tree-line birds
+ * that take off when the pointer gets close and land elsewhere; a pollen
+ * energy column behind Mocha ∝ speakingLevel; sky warmth bound to progress
+ * (0→N): the afternoon literally turns golden. S4 adds falling petals and a
+ * fountain sparkle. Reduced motion → static gradient only.
  *
- * No per-frame allocation: all particle pools and the glow sprite are
- * pre-allocated; gradients are cached per quantized warmth bucket.
+ * No per-frame allocation: all particle pools are pre-allocated; gradients
+ * are cached per quantized warmth bucket.
  */
 
 interface AmbientWorldProps {
@@ -29,7 +32,11 @@ interface AmbientWorldProps {
   className?: string;
 }
 
-const FIREFLY_COUNT = 30;
+const BUTTERFLY_COUNT = 10;
+const BUTTERFLY_CAP = 20;
+const SEED_COUNT = 6;
+const CLOUD_COUNT = 3;
+const BIRD_COUNT = 3;
 const POLLEN_COUNT = 40;
 const PETAL_COUNT = 40;
 const SPARKLE_COUNT = 24;
@@ -46,26 +53,60 @@ function lerpRgb(a: [number, number, number], b: [number, number, number], t: nu
   return `rgb(${r},${g},${bl})`;
 }
 
-const SKY_TOP_0 = hexToRgb("#1B2145");
-const SKY_TOP_3 = hexToRgb("#3D3260");
-const SKY_BOT_0 = hexToRgb("#4A3560");
-const SKY_BOT_3 = hexToRgb("#B06A4A");
-const HILL_FAR_0 = hexToRgb("#1E2548");
-const HILL_FAR_3 = hexToRgb("#4A3A66");
-const HILL_NEAR_0 = hexToRgb("#232A52");
-const HILL_NEAR_3 = hexToRgb("#5C4472");
-const TREE_0 = hexToRgb("#182040");
-const TREE_3 = hexToRgb("#3A3258");
-const GRASS_0 = hexToRgb("#141A38");
-const GRASS_3 = hexToRgb("#2E2A4C");
+/* Park-day palette (§2.1): stage 0 → stage N (warmth). */
+const SKY_TOP_0 = hexToRgb("#7EC8E3");
+const SKY_TOP_1 = hexToRgb("#5A8FD6");
+const SKY_BOT_0 = hexToRgb("#FDF3D8");
+const SKY_BOT_1 = hexToRgb("#F6B26B");
+const HILL_FAR_0 = hexToRgb("#C9E6C4");
+const HILL_FAR_1 = hexToRgb("#B2D6A6");
+const HILL_NEAR_0 = hexToRgb("#ABDC9F");
+const HILL_NEAR_1 = hexToRgb("#92CC86");
+const TREE_0 = hexToRgb("#6FB97C");
+const TREE_1 = hexToRgb("#5AA96B");
+const GRASS_0 = hexToRgb("#8FCB81");
+const GRASS_1 = hexToRgb("#6FB35F");
 
-interface Firefly {
-  bx: number;
-  by: number;
+interface Butterfly {
+  hx: number; // home (relative 0..1)
+  hy: number;
+  x: number; // current (px)
+  y: number;
+  vx: number;
+  vy: number;
   phase: number;
   speed: number;
-  range: number;
-  r: number;
+  hue: string;
+  fleeUntil: number;
+}
+
+interface Seed {
+  active: boolean;
+  x: number;
+  y: number;
+  vy: number;
+  sway: number;
+  life: number;
+}
+
+interface Cloud {
+  bx: number;
+  y: number;
+  depth: number;
+  scale: number;
+  speed: number;
+  x: number;
+}
+
+interface Bird {
+  perchX: number;
+  x: number;
+  y: number;
+  fromX: number;
+  toX: number;
+  flightT: number;
+  flying: boolean;
+  phase: number;
 }
 
 interface Pollen {
@@ -97,6 +138,8 @@ interface Sparkle {
   r: number;
 }
 
+const BUTTERFLY_HUES = ["#F49AC1", "#F4B860", "#FFF3E0", "#E58AA5"];
+
 export default function AmbientWorld({
   warmth,
   petals = false,
@@ -114,7 +157,12 @@ export default function AmbientWorld({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext("2d");
+    let ctx: CanvasRenderingContext2D | null = null;
+    try {
+      ctx = canvas.getContext("2d");
+    } catch {
+      /* canvas unsupported (e.g. jsdom) — ambience simply stays off */
+    }
     if (!ctx) return;
 
     let width = 0;
@@ -132,22 +180,63 @@ export default function AmbientWorld({
     resize();
     window.addEventListener("resize", resize);
 
-    // Pointer parallax target (lerped in the loop).
-    const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
+    // Pointer parallax target (lerped in the loop); also drives butterfly
+    // flight and bird take-off.
+    const pointer = { x: 0, y: 0, tx: 0, ty: 0, px: 0, py: 0 };
     const onPointer = (e: PointerEvent) => {
       pointer.tx = (e.clientX / window.innerWidth) * 2 - 1;
       pointer.ty = (e.clientY / window.innerHeight) * 2 - 1;
+      pointer.px = e.clientX;
+      pointer.py = e.clientY;
     };
     window.addEventListener("pointermove", onPointer, { passive: true });
 
-    // Pre-allocated pools — no per-frame allocation (§13).
-    const fireflies: Firefly[] = Array.from({ length: FIREFLY_COUNT }, () => ({
+    /* ------------------------- pre-allocated pools --------------------- */
+    const butterflies: Butterfly[] = Array.from(
+      { length: Math.min(BUTTERFLY_COUNT, BUTTERFLY_CAP) },
+      (_, i) => ({
+        hx: 0.08 + Math.random() * 0.84,
+        hy: 0.3 + Math.random() * 0.45,
+        x: 0,
+        y: 0,
+        vx: 0,
+        vy: 0,
+        phase: Math.random() * Math.PI * 2,
+        speed: 0.5 + Math.random() * 0.7,
+        hue: BUTTERFLY_HUES[i % BUTTERFLY_HUES.length],
+        fleeUntil: 0,
+      }),
+    );
+    for (const b of butterflies) {
+      b.x = b.hx * 100; // resolved against width on first draw
+      b.y = b.hy * 100;
+    }
+    const seeds: Seed[] = Array.from({ length: SEED_COUNT }, () => ({
+      active: false,
+      x: 0,
+      y: 0,
+      vy: 0,
+      sway: 0,
+      life: 0,
+    }));
+    let nextSeedAt = 4; // dandelion sheds ~6 seeds/min
+    const clouds: Cloud[] = Array.from({ length: CLOUD_COUNT }, (_, i) => ({
       bx: Math.random(),
-      by: 0.25 + Math.random() * 0.6,
+      y: 0.08 + i * 0.075,
+      depth: 0.25 + i * 0.15,
+      scale: 0.7 + i * 0.35,
+      speed: 0.004 + i * 0.002,
+      x: Math.random(),
+    }));
+    const birds: Bird[] = Array.from({ length: BIRD_COUNT }, (_, i) => ({
+      perchX: 0.15 + i * 0.3 + Math.random() * 0.08,
+      x: 0,
+      y: 0,
+      fromX: 0,
+      toX: 0,
+      flightT: 0,
+      flying: false,
       phase: Math.random() * Math.PI * 2,
-      speed: 0.4 + Math.random() * 0.8,
-      range: 20 + Math.random() * 50,
-      r: 1.4 + Math.random() * 1.6,
     }));
     const pollen: Pollen[] = Array.from({ length: POLLEN_COUNT }, () => ({
       active: false,
@@ -176,18 +265,6 @@ export default function AmbientWorld({
       r: 1 + Math.random() * 1.8,
     }));
 
-    // Pre-rendered firefly glow sprite (shadowBlur is too slow per-frame).
-    const sprite = document.createElement("canvas");
-    sprite.width = 32;
-    sprite.height = 32;
-    const sctx = sprite.getContext("2d")!;
-    const grad = sctx.createRadialGradient(16, 16, 0, 16, 16, 16);
-    grad.addColorStop(0, "rgba(255,217,142,0.9)");
-    grad.addColorStop(0.4, "rgba(244,184,96,0.35)");
-    grad.addColorStop(1, "rgba(244,184,96,0)");
-    sctx.fillStyle = grad;
-    sctx.fillRect(0, 0, 32, 32);
-
     // Gradient cache keyed by quantized warmth.
     let cachedBucket = -1;
     let skyGradient: CanvasGradient | null = null;
@@ -201,12 +278,12 @@ export default function AmbientWorld({
       if (bucket === cachedBucket) return;
       cachedBucket = bucket;
       skyGradient = ctx.createLinearGradient(0, 0, 0, height);
-      skyGradient.addColorStop(0, lerpRgb(SKY_TOP_0, SKY_TOP_3, w));
-      skyGradient.addColorStop(1, lerpRgb(SKY_BOT_0, SKY_BOT_3, w));
-      hillFarColor = lerpRgb(HILL_FAR_0, HILL_FAR_3, w);
-      hillNearColor = lerpRgb(HILL_NEAR_0, HILL_NEAR_3, w);
-      treeColor = lerpRgb(TREE_0, TREE_3, w);
-      grassColor = lerpRgb(GRASS_0, GRASS_3, w);
+      skyGradient.addColorStop(0, lerpRgb(SKY_TOP_0, SKY_TOP_1, w));
+      skyGradient.addColorStop(1, lerpRgb(SKY_BOT_0, SKY_BOT_1, w));
+      hillFarColor = lerpRgb(HILL_FAR_0, HILL_FAR_1, w);
+      hillNearColor = lerpRgb(HILL_NEAR_0, HILL_NEAR_1, w);
+      treeColor = lerpRgb(TREE_0, TREE_1, w);
+      grassColor = lerpRgb(GRASS_0, GRASS_1, w);
     };
 
     const drawHills = (
@@ -246,6 +323,40 @@ export default function AmbientWorld({
       }
     };
 
+    const drawCloud = (c: Cloud, t: number) => {
+      const cx = c.x * width;
+      const cy = c.y * height + Math.sin(t * 0.1 + c.depth * 9) * 4;
+      const s = c.scale * Math.min(width, 900) * 0.12;
+      ctx.fillStyle = "rgba(255,253,245,0.85)";
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, s, s * 0.42, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx - s * 0.6, cy + s * 0.12, s * 0.5, s * 0.3, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + s * 0.62, cy + s * 0.14, s * 0.55, s * 0.32, 0, 0, Math.PI * 2);
+      ctx.fill();
+    };
+
+    const drawBird = (b: Bird, t: number) => {
+      ctx.strokeStyle = "rgba(47,42,58,0.75)";
+      ctx.lineWidth = 2;
+      ctx.lineCap = "round";
+      if (!b.flying) {
+        // perched: a small resting "m"
+        ctx.beginPath();
+        ctx.moveTo(b.x - 5, b.y);
+        ctx.quadraticCurveTo(b.x - 2, b.y - 5, b.x, b.y);
+        ctx.quadraticCurveTo(b.x + 2, b.y - 5, b.x + 5, b.y);
+        ctx.stroke();
+        return;
+      }
+      // flying: flapping "vv", arc across the sky
+      const flap = Math.sin(t * 18 + b.phase) * 5;
+      ctx.beginPath();
+      ctx.moveTo(b.x - 7, b.y - flap * 0.4);
+      ctx.quadraticCurveTo(b.x - 3, b.y + flap, b.x, b.y);
+      ctx.quadraticCurveTo(b.x + 3, b.y + flap, b.x + 7, b.y - flap * 0.4);
+      ctx.stroke();
+    };
+
     const draw = (t: number) => {
       const props = propsRef.current;
       const store = useMochaStore.getState();
@@ -259,21 +370,25 @@ export default function AmbientWorld({
       // Layer 1: sky.
       ctx.fillStyle = skyGradient!;
       ctx.fillRect(0, 0, width, height);
-      // Warm sun glow near the horizon as the garden opens.
-      if (w > 0.02) {
-        const sun = ctx.createRadialGradient(
-          width * 0.5,
-          height * 0.72,
-          0,
-          width * 0.5,
-          height * 0.72,
-          height * 0.55,
-        );
-        sun.addColorStop(0, `rgba(255,217,142,${0.28 * w})`);
-        sun.addColorStop(1, "rgba(255,217,142,0)");
-        ctx.fillStyle = sun;
-        ctx.fillRect(0, 0, width, height);
+
+      // Warm sun — glow deepens with warmth.
+      {
+        const sx = width * 0.78;
+        const sy = height * 0.16;
+        const sunR = Math.min(width, height) * 0.045;
+        const glow = ctx.createRadialGradient(sx, sy, 0, sx, sy, sunR * 6);
+        glow.addColorStop(0, `rgba(255,217,142,${0.5 + 0.3 * w})`);
+        glow.addColorStop(1, "rgba(255,217,142,0)");
+        ctx.fillStyle = glow;
+        ctx.fillRect(sx - sunR * 6, sy - sunR * 6, sunR * 12, sunR * 12);
+        ctx.fillStyle = "#FFF6D8";
+        ctx.beginPath();
+        ctx.arc(sx, sy, sunR, 0, Math.PI * 2);
+        ctx.fill();
       }
+
+      // Clouds drift at three depths (behind the hills).
+      for (const c of clouds) drawCloud(c, t);
 
       const sway = (speed: number, phase: number, amp: number) =>
         Math.sin(t * speed + phase) * amp;
@@ -285,7 +400,8 @@ export default function AmbientWorld({
       const offNear = pointer.x * 5 + sway(0.1, 2, 4);
       drawHills(height * 0.72, 32, 0.005, 3.2, offNear, hillNearColor);
       // Layer 4: tree line (parallax 0.7).
-      drawTrees(height * 0.78 + pointer.y * 2, pointer.x * 7 + sway(0.14, 4, 4), treeColor);
+      const treeY = height * 0.78 + pointer.y * 2;
+      drawTrees(treeY, pointer.x * 7 + sway(0.14, 4, 4), treeColor);
       // Layer 5: foreground grass (parallax 1.0, ±10px max).
       ctx.fillStyle = grassColor;
       ctx.beginPath();
@@ -301,16 +417,128 @@ export default function AmbientWorld({
 
       if (reduced) return; // static scene only — no particles, no loop
 
-      // Fireflies: soft glow pulses, wandering.
-      for (const f of fireflies) {
-        const fx = f.bx * width + Math.sin(t * f.speed + f.phase) * f.range;
-        const fy = f.by * height + Math.cos(t * f.speed * 0.7 + f.phase) * f.range * 0.5;
-        const alpha = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(t * 2 + f.phase * 3));
-        ctx.globalAlpha = alpha;
-        const size = f.r * 8;
-        ctx.drawImage(sprite, fx - size / 2, fy - size / 2, size, size);
+      /* ------------------------- ambient life --------------------------- */
+
+      // Dandelion on the grass — sheds ~6 seeds/min on a slow loop.
+      {
+        const dx = width * 0.12;
+        const dy = height * 0.9;
+        ctx.strokeStyle = "rgba(78,155,107,0.9)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(dx, dy + 22);
+        ctx.quadraticCurveTo(dx + 4, dy + 10, dx, dy);
+        ctx.stroke();
+        ctx.fillStyle = "rgba(255,253,245,0.95)";
+        ctx.beginPath();
+        ctx.arc(dx, dy - 3, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(47,42,58,0.3)";
+        ctx.lineWidth = 1;
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2 + sway(0.5, i, 0.1);
+          ctx.beginPath();
+          ctx.moveTo(dx, dy - 3);
+          ctx.lineTo(dx + Math.cos(a) * 7, dy - 3 + Math.sin(a) * 7);
+          ctx.stroke();
+        }
+        if (t > nextSeedAt) {
+          nextSeedAt = t + 10;
+          const s = seeds.find((x) => !x.active);
+          if (s) {
+            s.active = true;
+            s.x = dx;
+            s.y = dy - 3;
+            s.vy = 0.12 + Math.random() * 0.1;
+            s.sway = Math.random() * Math.PI * 2;
+            s.life = 8;
+          }
+        }
+        for (const s of seeds) {
+          if (!s.active) continue;
+          s.life -= 1 / 60;
+          s.y -= s.vy;
+          s.x += Math.sin(t * 1.2 + s.sway) * 0.5 + 0.22;
+          if (s.life <= 0) {
+            s.active = false;
+            continue;
+          }
+          ctx.fillStyle = `rgba(255,253,245,${Math.min(1, s.life / 2) * 0.9})`;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, 1.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
-      ctx.globalAlpha = 1;
+
+      // Butterflies: wander, flee the cursor, regroup after 2s (§14/§7).
+      for (const b of butterflies) {
+        const hx = b.hx * width;
+        const hy = b.hy * height + Math.sin(t * b.speed + b.phase) * 26;
+        const pdx = b.x - pointer.px;
+        const pdy = b.y - pointer.py;
+        const dist = Math.hypot(pdx, pdy);
+        if (dist < 130 && dist > 0.01) {
+          b.vx += (pdx / dist) * 3.2;
+          b.vy += (pdy / dist) * 3.2;
+          b.fleeUntil = t + 2;
+        } else if (t > b.fleeUntil) {
+          // regroup: drift home
+          b.vx += (hx - b.x) * 0.0012;
+          b.vy += (hy - b.y) * 0.0012;
+        }
+        if (t < b.fleeUntil) {
+          b.vx += Math.sin(t * 13 + b.phase) * 0.35;
+          b.vy += Math.cos(t * 11 + b.phase) * 0.3;
+        }
+        b.vx *= 0.92;
+        b.vy *= 0.92;
+        b.x += b.vx;
+        b.y += b.vy;
+
+        const flap = Math.sin(t * 16 + b.phase);
+        const wing = 0.35 + Math.abs(flap) * 0.65;
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.rotate(Math.atan2(b.vy, b.vx || 0.01) * 0.2);
+        ctx.fillStyle = b.hue;
+        ctx.globalAlpha = 0.9;
+        ctx.beginPath();
+        ctx.ellipse(-3.4 * wing, 0, 3.4 * wing, 2.4, -0.5, 0, Math.PI * 2);
+        ctx.ellipse(3.4 * wing, 0, 3.4 * wing, 2.4, 0.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.restore();
+      }
+
+      // Tree-line birds: take off when the pointer gets close, circle, land.
+      for (const b of birds) {
+        if (!b.flying) {
+          b.x = b.perchX * width;
+          b.y = treeY - 52 - ((b.x * 7919) % 30) + 26;
+          const d = Math.hypot(pointer.px - b.x, pointer.py - b.y);
+          if (d < 150) {
+            b.flying = true;
+            b.flightT = 0;
+            b.fromX = b.x;
+            b.toX = width * (0.1 + Math.random() * 0.8);
+          }
+        } else {
+          b.flightT += 1 / 60;
+          const T = 2.4;
+          const k = Math.min(1, b.flightT / T);
+          b.x = b.fromX + (b.toX - b.fromX) * k;
+          b.y =
+            treeY -
+            60 -
+            Math.sin(k * Math.PI) * (90 + (b.phase % 1) * 60) +
+            Math.sin(t * 6 + b.phase) * 6;
+          if (k >= 1) {
+            b.flying = false;
+            b.perchX = b.toX / width;
+          }
+        }
+        drawBird(b, t);
+      }
 
       // Pollen energy column behind Mocha ∝ speaking loudness.
       if (level > 0.04) {
@@ -371,15 +599,15 @@ export default function AmbientWorld({
         ctx.globalAlpha = 1;
       }
 
-      // Fountain + sparkles (S4 garden interior).
+      // Fountain + sparkles (S4 completed): stone basin, bright water.
       if (props.fountain) {
         const fx = width * 0.5;
         const fy = height * 0.74;
-        ctx.fillStyle = "rgba(36,42,71,0.9)";
+        ctx.fillStyle = "rgba(154,167,184,0.9)";
         ctx.beginPath();
         ctx.ellipse(fx, fy + 26, 90, 18, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = "rgba(126,182,255,0.5)";
+        ctx.strokeStyle = "rgba(126,200,227,0.9)";
         ctx.lineWidth = 2;
         for (let i = -2; i <= 2; i++) {
           ctx.beginPath();
@@ -390,7 +618,7 @@ export default function AmbientWorld({
         for (const s of sparkles) {
           const a = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * s.speed + s.phase));
           ctx.globalAlpha = a;
-          ctx.fillStyle = "#FFF3E0";
+          ctx.fillStyle = "#FFFDF5";
           ctx.beginPath();
           ctx.arc(fx + s.x * width, fy + s.y * height, s.r, 0, Math.PI * 2);
           ctx.fill();
@@ -417,6 +645,11 @@ export default function AmbientWorld({
     }
 
     const loop = (ms: number) => {
+      // clouds drift slowly even without pointer input
+      for (const c of clouds) {
+        c.x += c.speed / 60;
+        if (c.x > 1.2) c.x = -0.2;
+      }
       draw(ms / 1000);
       raf = requestAnimationFrame(loop);
     };

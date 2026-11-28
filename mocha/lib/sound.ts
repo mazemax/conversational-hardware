@@ -11,6 +11,7 @@ import { useMochaStore } from "./store";
 
 type CueName =
   | "paw"
+  | "landmark"
   | "gateCreak"
   | "chime"
   | "gardenOpen"
@@ -123,6 +124,12 @@ function paw(ac: AudioContext, t0: number, gainScale: number) {
   noise(ac, { t0, peak: 0.18 * gainScale, decay: 0.06, filterType: "lowpass", from: 240 });
 }
 
+/** Tiny "pop" + leaf rustle, 200ms — the landmark growing out of the ground. */
+function landmark(ac: AudioContext, t0: number) {
+  tone(ac, { type: "sine", from: 420, to: 760, t0, peak: 0.14, attack: 0.008, decay: 0.09 });
+  noise(ac, { t0: t0 + 0.04, peak: 0.05, attack: 0.03, decay: 0.16, filterType: "bandpass", from: 2600, to: 1400, q: 0.9 });
+}
+
 /** Slow wooden creak, 900ms — synced to the spring-gate swing. */
 function gateCreak(ac: AudioContext, t0: number) {
   tone(ac, { type: "sawtooth", from: 130, to: 82, t0, peak: 0.045, attack: 0.15, decay: 0.75 });
@@ -213,6 +220,9 @@ export function playCue(name: CueName): void {
   switch (name) {
     case "paw":
       paw(ac, t0, speaking ? 0.3 : 1);
+      break;
+    case "landmark":
+      landmark(ac, t0);
       break;
     case "gateCreak":
       gateCreak(ac, t0);

@@ -65,7 +65,7 @@ interface MochaStore {
   muted: boolean;
   error: ErrorToast | null;
   /** Participant's chosen quest length (paw chips on S2, default 3). */
-  targetCycles: number;
+  targetMovements: number;
   /** True once "say hello first" started a session on S1. */
   helloStarted: boolean;
 
@@ -83,7 +83,7 @@ interface MochaStore {
   setMicLevel: (level: number) => void;
   setMuted: (muted: boolean) => void;
   setError: (error: ErrorToast | null) => void;
-  setTargetCycles: (target: number) => void;
+  setTargetMovements: (target: number) => void;
   setHelloStarted: (started: boolean) => void;
   /** Drop everything tied to a finished session (keeps target + mute pref). */
   resetSessionState: () => void;
@@ -118,7 +118,7 @@ export const useMochaStore = create<MochaStore>((set) => ({
   micLevel: 0,
   muted: readInitialMuted(),
   error: null,
-  targetCycles: 3,
+  targetMovements: 3,
   helloStarted: false,
 
   setSession: (session) => set({ session }),
@@ -152,7 +152,7 @@ export const useMochaStore = create<MochaStore>((set) => ({
     }
   },
   setError: (error) => set({ error }),
-  setTargetCycles: (targetCycles) => set({ targetCycles }),
+  setTargetMovements: (targetMovements) => set({ targetMovements }),
   setHelloStarted: (helloStarted) => set({ helloStarted }),
   resetSessionState: () =>
     set({
@@ -174,7 +174,7 @@ export const useMochaStore = create<MochaStore>((set) => ({
 /* Derived helpers (pure functions over the store state)               */
 /* ------------------------------------------------------------------ */
 
-/** Gate stage = validated cycles so far (0..target). Drives warmth + gates. */
+/** Gate stage = validated movements so far (0..target). Drives warmth + gates. */
 export function gateStage(quest: QuestState | null): number {
   if (!quest) return 0;
   return Math.min(quest.progress, quest.target);

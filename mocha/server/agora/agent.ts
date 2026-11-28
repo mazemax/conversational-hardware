@@ -328,7 +328,7 @@ export async function stopAgent(
 
 /**
  * Speak a line through the agent's TTS (SDK session.say path).
- * INTERRUPT for the completion celebration, APPEND for per-cycle
+ * INTERRUPT for the completion celebration, APPEND for per-movement
  * acknowledgments, IGNORE for low-priority chatter.
  */
 export async function speak(

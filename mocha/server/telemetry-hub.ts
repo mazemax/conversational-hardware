@@ -3,11 +3,14 @@
  * quest engine → SSE fan-out + speech triggers.
  *
  * - validateTelemetryMessage: hand-rolled guards (no zod); rejects missing or
- *   invalid inputSource, unknown types, and non-finite numbers. The honesty
- *   fields are load-bearing: a cycle without input_source is not a cycle.
+ *   invalid inputSource, unknown types, non-finite numbers, and movement
+ *   events without a valid mode tag. The honesty fields are load-bearing: a
+ *   movement event without input_source is not a movement event.
  * - ingestTelemetry: stamps server time, routes to the explicit sessionId or
- *   the current-session pointer, feeds the engine, broadcasts ServerEvents,
- *   and fires triggers for counted cycles only.
+ *   the current-session pointer, enforces the mode match (a movement
+ *   event whose mode disagrees with the session mode is rejected whole — no
+ *   state change, no SSE, no trigger), feeds the engine, broadcasts
+ *   ServerEvents, and fires triggers for counted movements only.
  * - subscribeEvents: SSE streams — per-session (quest/agent/health/device)
  *   plus a global channel (device preview) when no sessionId is given.
  *
@@ -17,8 +20,8 @@
  */
 import { IDLE_NUDGE_MS, SSE_HEARTBEAT_MS } from '@/lib/constants';
 import type {
-  CycleEvent,
   InputSource,
+  InteractionMode,
   QuestState,
   ServerEvent,
   TelemetryMessage,
@@ -54,6 +57,10 @@ function isInputSource(value: unknown): value is InputSource {
   return value === 'live' || value === 'simulator';
 }
 
+function isInteractionMode(value: unknown): value is InteractionMode {
+  return value === 'explore' || value === 'tilt';
+}
+
 export function validateTelemetryMessage(raw: unknown): ValidationResult {
   if (!isRecord(raw)) {
     return { ok: false, reason: 'message must be an object' };
@@ -64,21 +71,35 @@ export function validateTelemetryMessage(raw: unknown): ValidationResult {
   }
 
   switch (raw.type) {
-    case 'cycle': {
+    case 'movement': {
       if (!Number.isInteger(raw.seq) || (raw.seq as number) < 0) {
-        return { ok: false, reason: 'cycle.seq must be a non-negative integer' };
+        return { ok: false, reason: 'movement.seq must be a non-negative integer' };
       }
-      if (!isFiniteNumber(raw.tiltDeg)) {
-        return { ok: false, reason: 'cycle.tiltDeg must be a finite number' };
-      }
-      if (!isFiniteNumber(raw.durationMs) || raw.durationMs < 0) {
-        return { ok: false, reason: 'cycle.durationMs must be a non-negative finite number' };
+      // Mode match: every movement event announces its recognition mode; the hub
+      // checks it against the session mode at ingest time.
+      if (!isInteractionMode(raw.mode)) {
+        return { ok: false, reason: 'movement.mode must be "explore" or "tilt"' };
       }
       if (!isFiniteNumber(raw.ts)) {
-        return { ok: false, reason: 'cycle.ts must be a finite number' };
+        return { ok: false, reason: 'movement.ts must be a finite number' };
       }
       if (raw.suppressed !== undefined && typeof raw.suppressed !== 'boolean') {
-        return { ok: false, reason: 'cycle.suppressed must be a boolean' };
+        return { ok: false, reason: 'movement.suppressed must be a boolean' };
+      }
+      if (raw.meta !== undefined) {
+        const meta = raw.meta;
+        if (!isRecord(meta)) {
+          return { ok: false, reason: 'movement.meta must be an object' };
+        }
+        if (
+          meta.durationMs !== undefined &&
+          (!isFiniteNumber(meta.durationMs) || meta.durationMs < 0)
+        ) {
+          return { ok: false, reason: 'movement.meta.durationMs must be a non-negative finite number' };
+        }
+        if (meta.tiltDeg !== undefined && !isFiniteNumber(meta.tiltDeg)) {
+          return { ok: false, reason: 'movement.meta.tiltDeg must be a finite number' };
+        }
       }
       return { ok: true, message: raw as unknown as TelemetryMessage };
     }
@@ -221,7 +242,11 @@ export function closeSessionStreams(sessionId: string): void {
 }
 
 const heartbeatTimer = setInterval(() => {
-  const frame = encoder.encode(`: hb\n\n`);
+  // Heartbeat as a real `hello` event, not an SSE comment: comment frames
+  // never reach EventSource listeners, so browser-side staleness watchdogs
+  // cannot tell a quiet-but-alive stream from a silently dead one. The
+  // contract's hello event exists for exactly this.
+  const frame = encodeEvent({ type: 'hello', ts: Date.now() });
   for (const set of sessionSubscribers.values()) enqueue(set, frame);
   enqueue(globalSubscribers, frame);
 }, SSE_HEARTBEAT_MS);
@@ -282,6 +307,9 @@ function getTriggers(session: QuestSession): QuestTriggers {
   if (!triggers) {
     triggers = createQuestTriggers({
       idleNudgeMs: IDLE_NUDGE_MS,
+      // Resolve the skin lazily so a mode re-key (legal while idle)
+      // is reflected without rebuilding the cached triggers.
+      getMode: () => session.engine.getState().interactionMode,
       speak: (text, priority) => {
         const agentId = getSession(session.id)?.agentId;
         if (!agentId) return; // no live agent — the dashboard still shows progress
@@ -368,6 +396,20 @@ export function ingestTelemetry(
   const { session, error } = resolveSession(sessionId);
   if (error) return error;
 
+  // Mode-match gate — BEFORE any side effect. A movement event whose mode
+  // disagrees with the session mode is rejected whole: no engine touch, no
+  // device-tracker update, no SSE, no trigger — only a logged reason.
+  if (message.type === 'movement' && session) {
+    const sessionMode = session.engine.getState().interactionMode;
+    if (message.mode !== sessionMode) {
+      const reason = `movement mode "${message.mode}" disagrees with session mode "${sessionMode}"`;
+      console.warn(
+        `[telemetry-hub] rejecting movement event (mode mismatch): ${reason} (session ${session.id})`,
+      );
+      return { ok: false, status: 409, code: 'MODE_MISMATCH', error: reason };
+    }
+  }
+
   // Device liveness + preview fields update on every valid message.
   device.lastSeenAt = now;
   device.inputSource = message.inputSource;
@@ -384,19 +426,19 @@ export function ingestTelemetry(
   }
 
   switch (message.type) {
-    case 'cycle': {
+    case 'movement': {
       if (!session) {
         return {
           ok: false,
           status: 404,
           code: 'NO_ACTIVE_SESSION',
-          error: 'No active session to route the cycle to',
+          error: 'No active session to route the movement to',
         };
       }
-      const result = session.engine.countCycle(message as CycleEvent);
+      const result = session.engine.countMovement(message);
       if (result.counted) {
         broadcastServerEvent(session.id, { type: 'quest', quest: result.state });
-        getTriggers(session).onCycleCounted(
+        getTriggers(session).onMovementCounted(
           result.state.progress,
           result.state.target,
           result.state.state === 'completed',

@@ -70,7 +70,7 @@ export default function StorybookTranscript({ className }: { className?: string 
                 <span
                   className={cn(
                     "font-body text-lg leading-snug",
-                    isAgent ? "text-cream" : "text-sky-blue",
+                    isAgent ? "text-ink" : "text-sky-blue",
                   )}
                 >
                   {isAgent ? (
@@ -93,7 +93,7 @@ export default function StorybookTranscript({ className }: { className?: string 
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0 }}
-          className="flex items-center gap-2 self-start rounded-full bg-panel/70 px-3 py-1.5"
+          className="flex items-center gap-2 self-start rounded-full border border-ink/10 bg-panel/70 px-3 py-1.5"
           role="status"
         >
           {/* tiny nose */}

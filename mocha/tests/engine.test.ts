@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { CYCLE_REFRACTORY_MS, DEFAULT_TARGET_CYCLES } from '@/lib/constants';
-import type { CycleEvent } from '@/lib/types';
+import {
+  DEFAULT_INTERACTION_MODE,
+  DEFAULT_TARGET_MOVEMENTS,
+  MOVEMENT_REFRACTORY_MS,
+} from '@/lib/constants';
+import type { MovementEvent } from '@/lib/types';
 import { clampTarget, createQuestEngine } from '@/server/quest/engine';
 
 function makeEngine(overrides: Partial<Parameters<typeof createQuestEngine>[0]> = {}) {
@@ -20,14 +24,14 @@ function makeEngine(overrides: Partial<Parameters<typeof createQuestEngine>[0]> 
   };
 }
 
-function cycle(seq: number, ts: number, overrides: Partial<CycleEvent> = {}): CycleEvent {
+function movement(seq: number, ts: number, overrides: Partial<MovementEvent> = {}): MovementEvent {
   return {
-    type: 'cycle',
+    type: 'movement',
     seq,
-    tiltDeg: 32,
-    durationMs: 1500,
+    mode: 'tilt',
     ts,
     inputSource: 'live',
+    meta: { tiltDeg: 32, durationMs: 1500 },
     ...overrides,
   };
 }
@@ -48,7 +52,7 @@ function driveTo(engine: ReturnType<typeof createQuestEngine>, target: 'idle' | 
   // completed: count up to target
   const { target: goal } = engine.getState();
   for (let i = 1; i <= goal; i += 1) {
-    engine.countCycle(cycle(i, i * (CYCLE_REFRACTORY_MS + 100)));
+    engine.countMovement(movement(i, i * (MOVEMENT_REFRACTORY_MS + 100)));
   }
 }
 
@@ -58,7 +62,55 @@ describe('clampTarget', () => {
     expect(clampTarget(-3)).toBe(1);
     expect(clampTarget(2.7)).toBe(3);
     expect(clampTarget(99)).toBe(5);
-    expect(clampTarget(Number.NaN)).toBe(DEFAULT_TARGET_CYCLES);
+    expect(clampTarget(Number.NaN)).toBe(DEFAULT_TARGET_MOVEMENTS);
+  });
+});
+
+describe('interaction mode', () => {
+  it('defaults to the tilt mode and carries it through transitions', () => {
+    const { engine } = makeEngine();
+    expect(engine.getState().interactionMode).toBe(DEFAULT_INTERACTION_MODE);
+    engine.start();
+    expect(engine.getState().interactionMode).toBe('tilt');
+    engine.pause();
+    expect(engine.getState().interactionMode).toBe('tilt');
+  });
+
+  it('carries an explicitly created mode on every emitted state', () => {
+    const { engine } = makeEngine({ interactionMode: 'tilt' });
+    expect(engine.getState().interactionMode).toBe('tilt');
+    engine.start();
+    const counted = engine.countMovement(movement(1, 10_000));
+    expect(counted.state.interactionMode).toBe('tilt');
+  });
+
+  it('setInteractionMode re-keys while idle without touching progress', () => {
+    const { engine } = makeEngine({ interactionMode: 'explore' });
+    const result = engine.setInteractionMode('tilt');
+    expect(result.ok).toBe(true);
+    expect(result.state.interactionMode).toBe('tilt');
+    expect(result.state.state).toBe('idle');
+    expect(result.state.progress).toBe(0);
+  });
+
+  it('setInteractionMode to the same mode is an ok no-op', () => {
+    const { engine } = makeEngine({ interactionMode: 'tilt' });
+    const result = engine.setInteractionMode('tilt');
+    expect(result.ok).toBe(true);
+    expect(result.state.interactionMode).toBe('tilt');
+  });
+
+  it('setInteractionMode is illegal (no-op, never throws) outside idle', () => {
+    for (const from of ['active', 'paused', 'completed', 'stopped'] as const) {
+      const { engine } = makeEngine();
+      driveTo(engine, from);
+      const before = engine.getState().interactionMode;
+      const result = engine.setInteractionMode(from === 'active' ? 'explore' : 'tilt');
+      expect(result.ok).toBe(false);
+      expect(typeof result.reason).toBe('string');
+      expect(result.reason).toContain('interaction_mode');
+      expect(engine.getState().interactionMode).toBe(before);
+    }
   });
 });
 
@@ -84,9 +136,9 @@ describe('legal transitions', () => {
   it('active → completed when the target is reached', () => {
     const { engine } = makeEngine();
     engine.start();
-    engine.countCycle(cycle(1, 10_000));
-    engine.countCycle(cycle(2, 20_000));
-    const third = engine.countCycle(cycle(3, 30_000));
+    engine.countMovement(movement(1, 10_000));
+    engine.countMovement(movement(2, 20_000));
+    const third = engine.countMovement(movement(3, 30_000));
     expect(third.counted).toBe(true);
     expect(third.state.state).toBe('completed');
     expect(third.state.progress).toBe(3);
@@ -123,7 +175,7 @@ describe('legal transitions', () => {
     driveTo(engine, 'completed');
     engine.reset();
     engine.start();
-    const first = engine.countCycle(cycle(1, 500_000));
+    const first = engine.countMovement(movement(1, 500_000));
     expect(first.counted).toBe(true);
     expect(first.state.progress).toBe(1);
   });
@@ -171,11 +223,11 @@ describe('illegal transitions are no-ops (never throw)', () => {
   }
 });
 
-describe('countCycle gating per state', () => {
+describe('countMovement gating per state', () => {
   it('counts in active only', () => {
     const { engine } = makeEngine();
     engine.start();
-    const result = engine.countCycle(cycle(1, 10_000));
+    const result = engine.countMovement(movement(1, 10_000));
     expect(result.ok).toBe(true);
     expect(result.counted).toBe(true);
     expect(result.state.progress).toBe(1);
@@ -183,7 +235,7 @@ describe('countCycle gating per state', () => {
 
   it('idle counts nothing', () => {
     const { engine } = makeEngine();
-    const result = engine.countCycle(cycle(1, 10_000));
+    const result = engine.countMovement(movement(1, 10_000));
     expect(result.ok).toBe(false);
     expect(result.counted).toBe(false);
     expect(result.reason).toBe('not-active');
@@ -193,9 +245,9 @@ describe('countCycle gating per state', () => {
   it('paused counts nothing (server double-gate, F-D5)', () => {
     const { engine } = makeEngine();
     engine.start();
-    engine.countCycle(cycle(1, 10_000));
+    engine.countMovement(movement(1, 10_000));
     engine.pause();
-    const result = engine.countCycle(cycle(2, 20_000));
+    const result = engine.countMovement(movement(2, 20_000));
     expect(result.ok).toBe(false);
     expect(result.counted).toBe(false);
     expect(result.reason).toBe('not-active');
@@ -205,11 +257,11 @@ describe('countCycle gating per state', () => {
   it('stopped and completed count nothing', () => {
     const stopped = makeEngine().engine;
     driveTo(stopped, 'stopped');
-    expect(stopped.countCycle(cycle(9, 90_000)).counted).toBe(false);
+    expect(stopped.countMovement(movement(9, 90_000)).counted).toBe(false);
 
     const completed = makeEngine().engine;
     driveTo(completed, 'completed');
-    const extra = completed.countCycle(cycle(9, 90_000));
+    const extra = completed.countMovement(movement(9, 90_000));
     expect(extra.counted).toBe(false);
     expect(extra.state.progress).toBe(3);
   });
@@ -219,38 +271,48 @@ describe('seq monotonic', () => {
   it('rejects duplicate and out-of-order seq', () => {
     const { engine } = makeEngine();
     engine.start();
-    expect(engine.countCycle(cycle(5, 10_000)).counted).toBe(true);
-    const dup = engine.countCycle(cycle(5, 20_000));
+    expect(engine.countMovement(movement(5, 10_000)).counted).toBe(true);
+    const dup = engine.countMovement(movement(5, 20_000));
     expect(dup.ok).toBe(false);
     expect(dup.reason).toBe('non-monotonic-seq');
-    const old = engine.countCycle(cycle(3, 30_000));
+    const old = engine.countMovement(movement(3, 30_000));
     expect(old.reason).toBe('non-monotonic-seq');
-    expect(engine.countCycle(cycle(6, 40_000)).counted).toBe(true);
+    expect(engine.countMovement(movement(6, 40_000)).counted).toBe(true);
   });
 
-  it('a rejected (refractory) cycle does not consume its seq', () => {
+  it('a rejected (refractory) movement does not consume its seq', () => {
     const { engine } = makeEngine();
     engine.start();
-    engine.countCycle(cycle(1, 10_000));
-    const tooSoon = engine.countCycle(cycle(2, 10_500));
+    engine.countMovement(movement(1, 10_000));
+    const tooSoon = engine.countMovement(movement(2, 10_500));
     expect(tooSoon.reason).toBe('refractory');
     // Same seq arrives later with honest spacing — accepted.
-    expect(engine.countCycle(cycle(2, 20_000)).counted).toBe(true);
+    expect(engine.countMovement(movement(2, 20_000)).counted).toBe(true);
   });
 });
 
 describe('refractory window', () => {
-  it(`rejects cycles within ${CYCLE_REFRACTORY_MS}ms of the last counted one`, () => {
+  it(`rejects movements within ${MOVEMENT_REFRACTORY_MS}ms of the last counted one`, () => {
     const { engine } = makeEngine();
     engine.start();
-    engine.countCycle(cycle(1, 10_000));
-    const inside = engine.countCycle(cycle(2, 10_000 + CYCLE_REFRACTORY_MS - 1));
+    engine.countMovement(movement(1, 10_000));
+    const inside = engine.countMovement(movement(2, 10_000 + MOVEMENT_REFRACTORY_MS - 1));
     expect(inside.ok).toBe(false);
     expect(inside.counted).toBe(false);
     expect(inside.reason).toBe('refractory');
-    const outside = engine.countCycle(cycle(3, 10_000 + CYCLE_REFRACTORY_MS + 100));
+    const outside = engine.countMovement(movement(3, 10_000 + MOVEMENT_REFRACTORY_MS + 100));
     expect(outside.counted).toBe(true);
     expect(outside.state.progress).toBe(2);
+  });
+
+  it('applies identically regardless of event mode (mode-agnostic counting)', () => {
+    const { engine } = makeEngine({ interactionMode: 'explore' });
+    engine.start();
+    engine.countMovement(movement(1, 10_000, { mode: 'explore', meta: { durationMs: 3500 } }));
+    const inside = engine.countMovement(movement(2, 11_000, { mode: 'explore', meta: { durationMs: 3600 } }));
+    expect(inside.reason).toBe('refractory');
+    const outside = engine.countMovement(movement(3, 15_000, { mode: 'explore', meta: { durationMs: 3400 } }));
+    expect(outside.counted).toBe(true);
   });
 });
 
@@ -259,21 +321,21 @@ describe('suppressed events (F-D5)', () => {
     const { engine } = makeEngine();
     engine.start();
     engine.pause();
-    const suppressed = engine.countCycle(cycle(1, 10_000, { suppressed: true }));
+    const suppressed = engine.countMovement(movement(1, 10_000, { suppressed: true }));
     expect(suppressed.ok).toBe(true);
     expect(suppressed.counted).toBe(false);
     expect(suppressed.reason).toBe('suppressed');
     expect(suppressed.state.progress).toBe(0);
 
     // The suppressed seq is consumed: a replay with the same seq is rejected.
-    const replay = engine.countCycle(cycle(1, 20_000, { suppressed: true }));
+    const replay = engine.countMovement(movement(1, 20_000, { suppressed: true }));
     expect(replay.reason).toBe('non-monotonic-seq');
   });
 
   it('a suppressed candidate while active is still not counted', () => {
     const { engine } = makeEngine();
     engine.start();
-    const result = engine.countCycle(cycle(1, 10_000, { suppressed: true }));
+    const result = engine.countMovement(movement(1, 10_000, { suppressed: true }));
     expect(result.counted).toBe(false);
     expect(result.state.progress).toBe(0);
   });
@@ -292,8 +354,8 @@ describe('setTarget', () => {
   it('completes an active quest when the new target is already met', () => {
     const { engine } = makeEngine();
     engine.start();
-    engine.countCycle(cycle(1, 10_000));
-    engine.countCycle(cycle(2, 20_000));
+    engine.countMovement(movement(1, 10_000));
+    engine.countMovement(movement(2, 20_000));
     const result = engine.setTarget(2);
     expect(result.ok).toBe(true);
     expect(result.state.state).toBe('completed');
@@ -304,7 +366,7 @@ describe('setTarget', () => {
     driveTo(engine, 'stopped');
     const result = engine.setTarget(2);
     expect(result.ok).toBe(false);
-    expect(engine.getState().target).toBe(DEFAULT_TARGET_CYCLES);
+    expect(engine.getState().target).toBe(DEFAULT_TARGET_MOVEMENTS);
   });
 });
 

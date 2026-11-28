@@ -37,6 +37,14 @@ export const springGate: Transition = {
   mass: 1.8,
 };
 
+/** Path draw-on and landmark pop — unhurried, growing (§3). */
+export const springPath: Transition = {
+  type: "spring",
+  stiffness: 70,
+  damping: 14,
+  mass: 1.6,
+};
+
 /** Micro interactions: hover, focus, press (140–240ms). */
 export const durMicro = 0.18;
 
@@ -49,8 +57,11 @@ export const easeStory = [0.22, 1, 0.36, 1] as const;
 /** Gate swing — slow start, heavy middle. */
 export const easeCreak = [0.6, 0.05, 0.3, 1] as const;
 
+/** Landmark pop-ins with a small overshoot — things growing out of the ground. */
+export const easeRoot = [0.34, 1.3, 0.5, 1] as const;
+
 /** Page-turn transition duration (§5). */
 export const pageTurnDuration = 0.7;
 
-/** Hard requirement (PRD G1/F-W5): validated cycle → first visible pixel. */
+/** Hard requirement (PRD G1/F-W5): validated movement → first visible pixel. */
 export const CYCLE_PAINT_BUDGET_MS = 300;

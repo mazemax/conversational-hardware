@@ -8,6 +8,9 @@ out
 # env files (`.env.example` stays committed)
 .env*.local
 
+# agora CLI local project binding
+.agora/
+
 # testing
 coverage
 

@@ -8,7 +8,7 @@ import { easeCreak, springGate } from "./motion";
 /**
  * The Royal Gates (UX spec §6.1) — the progress metaphor. Ornate double gate
  * in a hedge wall; a radial gold glow behind it grows with each stage. Per
- * validated cycle the panels swing ~30° on `spring-gate` with a creak-settle,
+ * validated movement the panels swing ~30° on `spring-gate` with a creak-settle,
  * the light beam widens and fireflies spill out. Final stage: full 1.4s open,
  * full-viewport gold bloom (alpha ≤ 0.35) and a slow 3s push-in.
  * While paused the gates hold and the beam breathes lavender.
@@ -20,7 +20,7 @@ interface GateAssemblyProps {
   paused: boolean;
   /** Lanterns light in sequence during the briefing → live launch. */
   lanternsLit: boolean;
-  /** Increment per validated cycle — spills fireflies. */
+  /** Increment per validated movement — spills fireflies. */
   cycleKey?: number;
   className?: string;
 }
@@ -39,7 +39,7 @@ const WOOD = "#3A2C22";
 const WOOD_LIGHT = "#5A4030";
 const GOLD = "#F4B860";
 const GOLD_HOT = "#FFD98E";
-const REST = "#6E7BB8";
+const REST = "#8B93C9";
 
 export default function GateAssembly({
   progress,
@@ -100,7 +100,7 @@ export default function GateAssembly({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isFinal, reduced]);
 
-  // Fireflies spill on each validated cycle (8–12, 2.5s life).
+  // Fireflies spill on each validated movement (8–12, 2.5s life).
   useEffect(() => {
     if (!cycleKey || reduced) return;
     const id = setTimeout(() => {

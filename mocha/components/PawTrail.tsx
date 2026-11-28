@@ -7,7 +7,7 @@ import { springPop } from "./motion";
 
 /**
  * Paw Trail (UX spec §6.2) — progress made tangible. A winding dotted path
- * with N sockets; each validated cycle drops a paw print in with
+ * with N sockets; each validated movement drops a paw print in with
  * squash-and-stretch, a leaf dust puff, and (page-level) a ≤2px micro-shake.
  * Prints never disappear: progress never decreases. The numeric twin
  * ("N of M turns") is the accessibility + across-the-room readout and is
@@ -34,8 +34,8 @@ interface Puff {
   dy: number;
 }
 
-const LEAF = "#7FC8A9";
-const CREAM = "#FFF3E0";
+const LEAF = "#4E9B6B";
+const CREAM = "#D9A94E";
 
 const PATH_D =
   "M100 306 C 36 272 164 236 100 196 C 36 156 164 120 100 80 C 76 64 82 40 104 22";
@@ -44,7 +44,7 @@ function PawPrint({ filled }: { filled: boolean }) {
   return (
     <g
       fill={filled ? LEAF : "none"}
-      stroke={filled ? "none" : CREAM}
+      stroke={filled ? "none" : "#2F2A3A"}
       strokeWidth={filled ? 0 : 1.6}
       opacity={filled ? 1 : 0.3}
     >
@@ -165,7 +165,7 @@ export default function PawTrail({ progress, target, className }: PawTrailProps)
 
       {/* numeric twin — the screen-reader announcement for progress (§11) */}
       <p
-        className="font-count text-2xl font-bold tabular-nums text-cream"
+        className="font-count text-2xl font-bold tabular-nums text-ink"
         aria-live="polite"
         aria-atomic="true"
       >

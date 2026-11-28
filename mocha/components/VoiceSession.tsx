@@ -14,6 +14,7 @@ import AgoraRTC, {
 import {
   AgoraVoiceAI,
   AgoraVoiceAIEvents,
+  MessageType,
   TranscriptHelperMode,
   TurnStatus,
   type AgentState,
@@ -75,8 +76,19 @@ function mapTurns(
 ): Turn[] {
   return items
     .map((item) => {
-      // The toolkit uses uid "0" as a sentinel for local-user speech.
-      const uid = item.uid === "0" ? String(localUid) : item.uid;
+      // Role comes from the transcription metadata, not the uid: the agent's
+      // RTC uid is "0" (AGENT_RTC_UID), which collides with the toolkit's
+      // uid-"0" sentinel for local-user speech — uid alone misclassifies
+      // every agent line as the participant's.
+      const metaObject = item.metadata?.object;
+      const role: Turn["role"] =
+        metaObject === MessageType.USER_TRANSCRIPTION
+          ? "user"
+          : metaObject === MessageType.AGENT_TRANSCRIPTION
+            ? "agent"
+            : item.uid === String(localUid)
+              ? "user"
+              : "agent";
       const status =
         item.status === TurnStatus.IN_PROGRESS
           ? ("in_progress" as const)
@@ -84,8 +96,8 @@ function mapTurns(
             ? ("interrupted" as const)
             : ("end" as const);
       return {
-        id: `${uid}-${item.turn_id}`,
-        role: uid === String(localUid) ? ("user" as const) : ("agent" as const),
+        id: `${role}-${item.turn_id}`,
+        role,
         text: typeof item.text === "string" ? normalizeSpacing(item.text) : "",
         status,
         ts: item._time > 1e12 ? item._time : item._time * 1000,

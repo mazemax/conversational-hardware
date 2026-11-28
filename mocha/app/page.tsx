@@ -19,11 +19,11 @@ const VoiceSession = dynamic(() => import("@/components/VoiceSession"), {
 });
 
 /**
- * S1 — Meet Mocha (UX spec §5-S1). Full-bleed dusk garden, the living Mocha
- * centre stage (40–55vh, full idle repertoire + gaze + petting), kinetic
- * arched title, story ribbon, and the magnetic "BEGIN THE QUEST" CTA.
- * "Say hello first" starts the same voice pipeline with just her greeting —
- * voice in the first 10 seconds (PRD G3).
+ * S1 — Meet Mocha (UX spec §5-S1). Full-bleed park day, the living Mocha
+ * centre stage (40–55vh, full idle repertoire + gaze + petting + boop),
+ * kinetic arched title, mode-aware story ribbon, and the magnetic
+ * "BEGIN THE ADVENTURE" CTA. "Say hello first" starts the same voice pipeline
+ * with just her greeting — voice in the first 10 seconds (PRD G3).
  */
 export default function MeetMochaPage() {
   const { go, pageMotion, sweep } = usePageTurn();
@@ -34,7 +34,8 @@ export default function MeetMochaPage() {
   const setHelloStarted = useMochaStore((s) => s.setHelloStarted);
   const setError = useMochaStore((s) => s.setError);
   const agentState = useMochaStore((s) => s.agentState);
-  const targetCycles = useMochaStore((s) => s.targetCycles);
+  const targetMovements = useMochaStore((s) => s.targetMovements);
+  const interactionMode = session?.interactionMode ?? "explore";
 
   // Global device-preview stream feeds the source badge pre-session (§8).
   useEvents(null);
@@ -46,7 +47,9 @@ export default function MeetMochaPage() {
     setStarting(true);
     try {
       if (!session) {
-        startNewSession(await startSession({ targetCycles, audioPath: "web" }));
+        startNewSession(
+          await startSession({ target_movements: targetMovements, interaction_mode: "tilt", audioPath: "web" }),
+        );
       }
       go("/quest");
     } catch (error) {
@@ -63,7 +66,9 @@ export default function MeetMochaPage() {
     if (starting || helloStarted) return;
     setStarting(true);
     try {
-      startNewSession(await startSession({ targetCycles, audioPath: "web" }));
+      startNewSession(
+        await startSession({ target_movements: targetMovements, interaction_mode: "tilt", audioPath: "web" }),
+      );
       setHelloStarted(true);
     } catch (error) {
       setError({
@@ -91,8 +96,8 @@ export default function MeetMochaPage() {
       {session && helloStarted && <VoiceSession session={session} />}
 
       <div className="relative z-10 flex flex-1 flex-col items-center justify-center gap-2 px-6 py-8">
-        <KineticTitle className="drop-shadow-[0_4px_24px_rgba(244,184,96,0.25)]" />
-        <p className="font-body text-lg italic text-muted">
+        <KineticTitle className="drop-shadow-[0_4px_24px_rgba(255,253,245,0.5)]" />
+        <p className="font-body text-lg italic text-ink/70">
           Bringing Movement to Life
         </p>
 
@@ -103,7 +108,7 @@ export default function MeetMochaPage() {
         />
 
         {helloStarted && (
-          <p className="font-body text-base italic text-gold" role="status">
+          <p className="font-body text-base font-semibold italic text-ink/90" role="status">
             {agentState === "speaking"
               ? "Mocha is saying hello…"
               : agentState === "listening"
@@ -114,7 +119,7 @@ export default function MeetMochaPage() {
 
         <div className="mt-2 flex flex-col items-center gap-3">
           <MagneticCta
-            label={starting ? "Waking Mocha…" : "Begin the quest"}
+            label={starting ? "Waking Mocha…" : "Begin the adventure"}
             disabled={starting}
             onClick={() => void beginQuest()}
           />
@@ -123,14 +128,14 @@ export default function MeetMochaPage() {
               type="button"
               onClick={() => void sayHello()}
               disabled={starting}
-              className="rounded-full border border-cream/15 bg-panel/70 px-4 py-1.5 text-sm italic text-cream/85 transition-colors hover:border-gold/40 hover:text-cream"
+              className="rounded-full border border-ink/15 bg-panel/70 px-4 py-1.5 text-sm italic text-ink/80 shadow-panel transition-colors hover:border-gold/40 hover:text-ink"
             >
               say hello first
             </button>
           )}
         </div>
 
-        <StoryRibbon className="mt-6 w-full max-w-2xl" />
+        <StoryRibbon mode={interactionMode} className="mt-6 w-full max-w-2xl" />
       </div>
 
       {sweep}
@@ -181,8 +186,8 @@ function MagneticCta({
       whileTap={reduced ? undefined : { scale: 0.94 }}
       transition={springPop}
       className={cn(
-        "rounded-full bg-gold px-10 py-4 font-display text-xl font-semibold uppercase tracking-[0.08em] text-panel",
-        "shadow-[0_8px_40px_rgba(244,184,96,0.35)] transition-colors hover:bg-gold-hot",
+        "rounded-full bg-gold px-10 py-4 font-display text-xl font-semibold uppercase tracking-[0.08em] text-ink",
+        "shadow-[0_8px_40px_rgba(244,184,96,0.45)] transition-colors hover:bg-gold-hot",
         "disabled:cursor-wait disabled:opacity-70",
       )}
     >

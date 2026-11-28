@@ -36,7 +36,7 @@ export default function ConnectionVeil() {
               initial={{ y: -20, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: -20, opacity: 0 }}
-              className="fixed left-1/2 top-20 z-40 -translate-x-1/2 rounded-lg bg-gold px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-panel"
+              className="fixed left-1/2 top-20 z-40 -translate-x-1/2 rounded-lg bg-gold px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ink"
               role="alert"
             >
               Wi-Fi trouble — Mocha keeps watch on-device
@@ -45,10 +45,10 @@ export default function ConnectionVeil() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center bg-sky-top/40 backdrop-blur-[1px]"
+              className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center bg-ink/30 backdrop-blur-[1px]"
             >
               <motion.span
-                className="rounded-full border border-cream/20 bg-panel/80 px-5 py-2 text-sm font-bold uppercase tracking-[0.14em] text-cream"
+                className="rounded-full border border-ink/15 bg-panel/80 px-5 py-2 text-sm font-bold uppercase tracking-[0.14em] text-ink"
                 animate={{ opacity: [0.6, 1, 0.6] }}
                 transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
                 role="status"
@@ -66,11 +66,11 @@ export default function ConnectionVeil() {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 8 }}
-            className="fixed bottom-5 right-5 z-[70] flex max-w-sm items-center gap-3 rounded-2xl border border-ember/50 bg-panel px-4 py-3 shadow-xl"
+            className="fixed bottom-5 right-5 z-[70] flex max-w-sm items-center gap-3 rounded-2xl border border-ember/50 bg-panel px-4 py-3 shadow-panel"
             role="alert"
           >
             <span className="h-2 w-2 shrink-0 rounded-full bg-ember" aria-hidden />
-            <p className="text-sm text-cream">{error.message}</p>
+            <p className="text-sm text-ink">{error.message}</p>
             {error.retry && (
               <button
                 type="button"
@@ -79,7 +79,7 @@ export default function ConnectionVeil() {
                   setError(null);
                   retry?.();
                 }}
-                className="shrink-0 rounded-full border border-gold/50 px-3 py-1 text-xs font-bold uppercase tracking-wide text-gold"
+                className="shrink-0 rounded-full border border-gold/60 bg-gold/15 px-3 py-1 text-xs font-bold uppercase tracking-wide text-ink"
               >
                 Retry
               </button>
@@ -88,7 +88,7 @@ export default function ConnectionVeil() {
               type="button"
               onClick={() => setError(null)}
               aria-label="Dismiss"
-              className="shrink-0 text-muted hover:text-cream"
+              className="shrink-0 text-muted hover:text-ink"
             >
               ✕
             </button>

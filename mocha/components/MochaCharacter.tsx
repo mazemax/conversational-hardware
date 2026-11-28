@@ -17,6 +17,7 @@ import {
 } from "react";
 import { playCue } from "@/lib/sound";
 import { useMochaStore } from "@/lib/store";
+import { STILL_POSE_MS, useMovementStream } from "@/lib/movement";
 import type { AgentStateName, QuestStateName } from "@/lib/types";
 import { cn } from "@/lib/cn";
 import { springCharacter } from "./motion";
@@ -26,7 +27,14 @@ import { springCharacter } from "./motion";
  * a pose state machine + spring physics. Continuous motion (breathing, tail,
  * jaw, gaze) runs on framer-motion's shared rAF via motion values; event
  * choreography (hop, spin, wiggle) animates the same values so everything is
- * interruptible. Pointer play: gaze tracking, petting, ear flicks.
+ * interruptible. Pointer play: gaze tracking, petting, ear flicks, nose boop,
+ * tail-wag greeting.
+ *
+ * Explore-mode live states (§4.1): `walking-with-you` (trot bob at the gait
+ * frequency estimated from the real movement stream, ears flapping, tail
+ * streaming) and `sniffing-around` (snout sweeps + dust puffs after ~3s of
+ * reported stillness, a butterfly may land on her nose) — driven by the
+ * shared movement-stream hook, never simulated.
  *
  * Reduced motion: six static poses with 120ms crossfades — no loops, no
  * tracking, no particles (Tier-1 parity, P0).
@@ -37,6 +45,8 @@ export type MochaPose =
   | "listening"
   | "thinking"
   | "speaking"
+  | "walking-with-you"
+  | "sniffing-around"
   | "resting"
   | "completed"
   | "ended"
@@ -49,7 +59,7 @@ interface MochaCharacterProps {
   speakingLevel?: number;
   /** 0..1 local mic loudness; omit to read the store directly. */
   micLevel?: number;
-  /** Increment per validated cycle — retriggers the hop, never queues. */
+  /** Increment per validated movement — retriggers the hop, never queues. */
   celebrateKey?: number;
   /** Increment on the final gate stage — full-body wiggle + bark burst. */
   gateCelebrateKey?: number;
@@ -62,7 +72,7 @@ interface MochaCharacterProps {
 
 interface Fx {
   id: number;
-  kind: "ring" | "ripple" | "heart" | "zzz" | "petal";
+  kind: "ring" | "ripple" | "heart" | "zzz" | "petal" | "dust";
   x: number;
   y: number;
   dx: number;
@@ -79,8 +89,8 @@ const NOSE = "#4A2E22";
 const PUPIL = "#2A1B12";
 const TONGUE = "#E58AA5";
 const GOLD = "#F4B860";
-const SKY_BLUE = "#7EB6FF";
-const REST = "#6E7BB8";
+const SKY_BLUE = "#4A90D9";
+const REST = "#8B93C9";
 const BLOSSOM = "#F49AC1";
 
 function clamp(v: number, min: number, max: number) {
@@ -100,7 +110,7 @@ export default function MochaCharacter({
 }: MochaCharacterProps) {
   const reduced = useReducedMotion() ?? false;
 
-  const pose: MochaPose = offline
+  const basePose: MochaPose = offline
     ? "error"
     : questState === "completed"
       ? "completed"
@@ -109,6 +119,24 @@ export default function MochaCharacter({
         : questState === "paused"
           ? "resting"
           : agentState;
+
+  // Explore-mode live stream poses (§4.1): they only take over while the
+  // quest is active; every other quest state (resting/completed/…) wins.
+  const { activity, gaitHz, stillForMs } = useMovementStream();
+  const [streamPose, setStreamPose] = useState<
+    "walking-with-you" | "sniffing-around" | null
+  >(null);
+  const streamPoseRef = useRef<typeof streamPose>(null);
+  const [butterflyOn, setButterflyOn] = useState(false);
+  const butterflyRef = useRef(false);
+  const sniffPuffAt = useRef(0);
+  const noseSquish = useMotionValue(1);
+  const lastBoopAt = useRef(0);
+
+  const pose: MochaPose =
+    questState === "active" && !offline && streamPose
+      ? streamPose
+      : basePose;
 
   /* ---------------- motion values: outputs bound to the SVG ------------- */
   const breathScaleY = useMotionValue(1);
@@ -221,6 +249,8 @@ export default function MochaCharacter({
       listening: { earL: -15, earR: -15, eye: 1.1, headTilt: 8 },
       thinking: { earL: 0, earR: 24, eye: 1, headTilt: -4 },
       speaking: { earL: -6, earR: -6, eye: 1, headTilt: 2 },
+      "walking-with-you": { earL: -8, earR: -8, eye: 1, headTilt: 2 },
+      "sniffing-around": { earL: 8, earR: 12, eye: 0.95, headTilt: 0 },
       resting: { earL: 12, earR: 12, eye: 0.5, headTilt: 4 },
       completed: { earL: -12, earR: -12, eye: 1.05, headTilt: -3 },
       ended: { earL: 2, earR: 2, eye: 1, headTilt: 0 },
@@ -323,7 +353,7 @@ export default function MochaCharacter({
     tailBoostUntil.current = Date.now() + 2200;
   }, [pose, reduced]);
 
-  /* celebrate-cycle: 500ms hop — supersedable, never queued (§4.1) */
+  /* celebrate-movement: 500ms hop — supersedable, never queued (§4.1) */
   useEffect(() => {
     if (!celebrateKey || reduced) return;
     hopY.stop();
@@ -467,6 +497,33 @@ export default function MochaCharacter({
       if (micLevel === undefined) micRef.current = s.micLevel;
     }
 
+    // Explore live states (§4.1): the movement stream decides whether the
+    // screen trots with the participant — real telemetry only, and only
+    // while the quest is active (resting/completed/ended never stream).
+    if (!reduced) {
+      const q = useMochaStore.getState().quest;
+      const stream =
+        q?.state === "active" &&
+        q.interactionMode === "explore" &&
+        useMochaStore.getState().device.orientationAt !== null;
+      let tier: typeof streamPoseRef.current = null;
+      if (stream) {
+        if (stillForMs.current >= STILL_POSE_MS) tier = "sniffing-around";
+        else if (activity.get() > 0.3) tier = "walking-with-you";
+      }
+      if (tier !== streamPoseRef.current) {
+        streamPoseRef.current = tier;
+        setStreamPose(tier);
+      }
+      // The butterfly lands on her nose only after prolonged stillness and
+      // flees the moment the stream reports motion again (§4.1).
+      const wantButterfly = tier === "sniffing-around" && stillForMs.current >= 6000;
+      if (wantButterfly !== butterflyRef.current) {
+        butterflyRef.current = wantButterfly;
+        setButterflyOn(wantButterfly);
+      }
+    }
+
     // Breathing: ±1.5% at 3.2s; resting slows to 5s.
     const period = p === "resting" ? 5 : 3.2;
     const breath = 1 + 0.015 * Math.sin((2 * Math.PI * t) / period);
@@ -498,6 +555,12 @@ export default function MochaCharacter({
     } else if (p === "error") {
       amp = 2;
       wagPeriod = 3;
+    } else if (p === "walking-with-you") {
+      amp = 11; // tail streaming
+      wagPeriod = 0.4;
+    } else if (p === "sniffing-around") {
+      amp = 5;
+      wagPeriod = 2.4;
     }
     tailAmp.current += (amp - tailAmp.current) * (1 - Math.exp(-dt / 0.3));
     tailRot.set(
@@ -525,10 +588,17 @@ export default function MochaCharacter({
       snoutScale.get() + (sniffTarget - snoutScale.get()) * (1 - Math.exp(-dt / 0.06)),
     );
 
-    // Body compose: hop + lie-down + sit + event rotation.
+    // Body compose: hop + lie-down + sit + event rotation + trot bob.
     const lieV = lie.get();
     const sitV = sit.get();
-    bodyY.set(hopY.get() + lieV * 18 + sitV * 8);
+    const act = activity.get();
+    const trotBob =
+      p === "walking-with-you"
+        ? Math.sin(2 * Math.PI * gaitHz.current * 2 * t) *
+          2.4 *
+          (0.5 + act * 0.5)
+        : 0;
+    bodyY.set(hopY.get() + lieV * 18 + sitV * 8 + trotBob);
     bodyRot.set(eventRot.get() + lieV * -13 + sitV * 5);
     bodyX.set(petLean.get());
     legFold.set(1 - lieV * 0.55);
@@ -560,14 +630,34 @@ export default function MochaCharacter({
     const pupilK = 1 - Math.exp(-dt / 0.07);
     const speakBob =
       p === "speaking" ? Math.sin(t * 7) * 2.5 * speakingLevelNow : 0;
-    headRot.set(
-      headRot.get() + (gx * 8 + poseHeadTilt.get() - headRot.get()) * headK,
-    );
-    headX.set(headX.get() + (gx * 5 - headX.get()) * headK);
-    headY.set(
-      headY.get() +
-        (gy * 3 + nodY.get() + lieV * 24 + speakBob - headY.get()) * headK,
-    );
+
+    // Head targets per pose — walking points her snout forward (she leads
+    // the walk); sniffing drops the snout into 400ms side sweeps with small
+    // dust puffs, and every ~5s she glances up at you ("why have we
+    // stopped?"). Stillness is visible, never punished (§4.1).
+    let headTargetRot = gx * 8 + poseHeadTilt.get();
+    let headTargetX = gx * 5;
+    let headTargetY = gy * 3 + nodY.get() + lieV * 24 + speakBob;
+    if (p === "walking-with-you") {
+      headTargetX += 4;
+      headTargetRot += 2;
+    } else if (p === "sniffing-around") {
+      const sweep = Math.sin((2 * Math.PI * t) / 0.8);
+      headTargetRot = sweep * 16;
+      headTargetY = lieV * 24 + 10;
+      const glance = t % 5 > 4.3; // occasional look up at you
+      if (glance) {
+        headTargetRot = 0;
+        headTargetY = lieV * 24 - 4;
+      }
+      if (t * 1000 - sniffPuffAt.current > 1400) {
+        sniffPuffAt.current = t * 1000;
+        spawnFx("dust", 252, 214);
+      }
+    }
+    headRot.set(headRot.get() + (headTargetRot - headRot.get()) * headK);
+    headX.set(headX.get() + (headTargetX - headX.get()) * headK);
+    headY.set(headY.get() + (headTargetY - headY.get()) * headK);
     pupilX.set(pupilX.get() + (gx * 5 - pupilX.get()) * pupilK);
     pupilY.set(pupilY.get() + (gy * 4 - pupilY.get()) * pupilK);
 
@@ -576,9 +666,13 @@ export default function MochaCharacter({
     squint.set(squint.get() + (squintTarget - squint.get()) * (1 - Math.exp(-dt / 0.1)));
     eyeScale.set(clamp(eyeBase.get() * blink.get() * squint.get(), 0.05, 1.2));
 
-    // Ears: pose + twitch.
-    earLRot.set(poseEarL.get() + twitchL.get());
-    earRRot.set(poseEarR.get() + twitchR.get());
+    // Ears: pose + twitch + walking flap (±6° at the estimated gait).
+    const flap =
+      p === "walking-with-you"
+        ? Math.sin(2 * Math.PI * gaitHz.current * t) * 6
+        : 0;
+    earLRot.set(poseEarL.get() + twitchL.get() + flap);
+    earRRot.set(poseEarR.get() + twitchR.get() - flap);
 
     // Speaking: gold rings from the muzzle, rate ∝ loudness.
     if (p === "speaking" && jawSmooth.current > 0.12) {
@@ -636,6 +730,23 @@ export default function MochaCharacter({
     playCue("boop");
   };
 
+  /* boop: nose squish 10% for 200ms + honk — max once per 2s (§4.2) */
+  const boopNose = (e: ReactPointerEvent) => {
+    if (!interactive) return;
+    e.stopPropagation();
+    const now = Date.now();
+    if (now - lastBoopAt.current < 2000) return;
+    lastBoopAt.current = now;
+    animate(noseSquish, [1, 0.9, 1], { duration: 0.2, ease: "easeInOut" });
+    playCue("boop");
+  };
+
+  /* tail greeting wag on hover — 220ms burst (§4.2) */
+  const greetTail = () => {
+    if (!interactive) return;
+    tailBoostUntil.current = Date.now() + 220;
+  };
+
   /* ------------------------------ render -------------------------------- */
 
   const rig = (
@@ -650,7 +761,11 @@ export default function MochaCharacter({
             ? "Mocha the dog, speaking"
             : pose === "listening"
               ? "Mocha the dog, listening"
-              : "Mocha the dog"
+              : pose === "walking-with-you"
+                ? "Mocha the dog, walking with you"
+                : pose === "sniffing-around"
+                  ? "Mocha the dog, sniffing around"
+                  : "Mocha the dog"
       }
       preserveAspectRatio="xMidYMax meet"
     >
@@ -674,9 +789,9 @@ export default function MochaCharacter({
           }}
         >
           <g transform="translate(-160 -250)">
-            {/* tail */}
+            {/* tail — hover says hello */}
             <g transform="translate(102 252)">
-              <motion.g style={{ rotate: tailRot }}>
+              <motion.g style={{ rotate: tailRot }} onPointerEnter={greetTail}>
                 <path
                   d="M2 2 C -26 -4 -44 -26 -40 -56"
                   stroke={COAT_DARK}
@@ -740,13 +855,18 @@ export default function MochaCharacter({
                     </motion.g>
                   </g>
 
-                  {/* muzzle + nose (sniff pulse) */}
+                  {/* muzzle + nose (sniff pulse; boop squishes) */}
                   <g transform="translate(238 168)">
                     <motion.g style={{ scale: snoutScale }}>
                       <g transform="translate(-238 -168)">
                         <ellipse cx={236} cy={170} rx={33} ry={23} fill={CREAM} />
-                        <ellipse cx={262} cy={156} rx={10} ry={8} fill={NOSE} />
-                        <circle cx={259} cy={153} r={2.5} fill="#7A5238" />
+                        <motion.g
+                          style={{ scale: noseSquish }}
+                          onPointerDown={boopNose}
+                        >
+                          <ellipse cx={262} cy={156} rx={10} ry={8} fill={NOSE} />
+                          <circle cx={259} cy={153} r={2.5} fill="#7A5238" />
+                        </motion.g>
                       </g>
                     </motion.g>
                   </g>
@@ -832,6 +952,22 @@ export default function MochaCharacter({
                       </text>
                     </g>
                   )}
+
+                  {/* butterfly lands on her nose after long stillness —
+                      flees the moment the stream reports motion (§4.1) */}
+                  {butterflyOn && (
+                    <g transform="translate(270 140)">
+                      <motion.g
+                        animate={reduced ? undefined : { rotate: [-16, 16, -16] }}
+                        transition={{ duration: 0.22, repeat: Infinity, ease: "easeInOut" }}
+                        style={{ transformBox: "fill-box", transformOrigin: "50% 60%" }}
+                      >
+                        <ellipse cx={-4.5} cy={-2} rx={4.5} ry={3} fill={BLOSSOM} transform="rotate(-26)" />
+                        <ellipse cx={4.5} cy={-2} rx={4.5} ry={3} fill={GOLD} transform="rotate(26)" />
+                      </motion.g>
+                      <rect x={-0.8} y={-4.5} width={1.6} height={7.5} rx={0.8} fill="#4A2E22" />
+                    </g>
+                  )}
                 </g>
               </motion.g>
             </g>
@@ -906,6 +1042,19 @@ export default function MochaCharacter({
             >
               Z
             </motion.text>
+          );
+        }
+        if (f.kind === "dust") {
+          return (
+            <motion.circle
+              key={f.id}
+              r={2.2}
+              fill="#B0A48C"
+              initial={{ cx: f.x, cy: f.y, opacity: 0.7 }}
+              animate={{ cx: f.x + f.dx * 0.4, cy: f.y + 12, opacity: 0 }}
+              transition={{ duration: 0.7, ease: "easeOut" }}
+              onAnimationComplete={() => removeFx(f.id)}
+            />
           );
         }
         return (
@@ -996,6 +1145,7 @@ export function MiniMocha({
         cx={19}
         cy={22}
         rx={3.4}
+        initial={false}
         animate={{ ry: eyeH }}
         transition={{ duration: 0.15 }}
         fill={PUPIL}
@@ -1004,6 +1154,7 @@ export function MiniMocha({
         cx={30}
         cy={21}
         rx={3}
+        initial={false}
         animate={{ ry: eyeH * 0.9 }}
         transition={{ duration: 0.15 }}
         fill={PUPIL}

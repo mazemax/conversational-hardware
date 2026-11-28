@@ -79,7 +79,7 @@ export default function KineticTitle({ className }: { className?: string }) {
   return (
     <h1
       className={cn(
-        "flex justify-center font-display font-semibold text-cream",
+        "flex justify-center font-display font-semibold text-ink",
         "text-[clamp(64px,12vw,110px)] leading-none tracking-tight",
         className,
       )}

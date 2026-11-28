@@ -24,6 +24,7 @@ vi.mock('@/server/agora/agent', () => {
 import { AgentError, startAgent, stopAgent } from '@/server/agora/agent';
 import { DELETE, POST } from '@/app/api/session/route';
 import { GET as getSessionState, PATCH } from '@/app/api/session/[id]/route';
+import { getPersona } from '@/server/persona';
 import {
   getCurrentSession,
   getSession,
@@ -54,6 +55,13 @@ async function startSession(body: unknown = {}): Promise<{
   return { res, json: await res.json() };
 }
 
+async function patchSession(id: string, body: unknown): Promise<Response> {
+  return PATCH(
+    jsonRequest(`/api/session/${id}`, body, 'PATCH'),
+    idContext(id),
+  );
+}
+
 beforeEach(() => {
   // 32-hex dummy credentials — agora-token requires that format.
   process.env.AGORA_APP_ID = '0123456789abcdef0123456789abcdef';
@@ -66,7 +74,7 @@ beforeEach(() => {
 
 describe('POST /api/session', () => {
   it('returns the full client bundle and activates the quest', async () => {
-    const { res, json } = await startSession({ targetCycles: 3 });
+    const { res, json } = await startSession({ target_movements: 3 });
     expect(res.status).toBe(200);
 
     expect(typeof json.sessionId).toBe('string');
@@ -80,17 +88,47 @@ describe('POST /api/session', () => {
     expect(json.agentId).toBe('agent-1');
     expect(json.persona).toBe('Mocha');
     expect(json.target).toBe(3);
+    // Default interaction mode is tilt (the PRD's challenge).
+    expect(json.interactionMode).toBe('tilt');
 
     const stored = getSession(json.sessionId as string);
     expect(stored?.agentId).toBe('agent-1');
     expect(stored?.engine.getState().state).toBe('active');
+    expect(stored?.engine.getState().interactionMode).toBe('tilt');
   });
 
-  it('clamps targetCycles into 1..5 and defaults to 3', async () => {
-    expect((await startSession({ targetCycles: 99 })).json.target).toBe(5);
-    expect((await startSession({ targetCycles: 0 })).json.target).toBe(1);
-    expect((await startSession({ targetCycles: -2 })).json.target).toBe(1);
-    expect((await startSession({ targetCycles: 2.6 })).json.target).toBe(3);
+  it('accepts an explicit interaction_mode + target_movements', async () => {
+    const { res, json } = await startSession({
+      interaction_mode: 'explore',
+      target_movements: 2,
+    });
+    expect(res.status).toBe(200);
+    expect(json.interactionMode).toBe('explore');
+    expect(json.target).toBe(2);
+
+    const stored = getSession(json.sessionId as string);
+    expect(stored?.engine.getState().interactionMode).toBe('explore');
+
+    // The agent starts with the explore persona, not the default tilt one.
+    expect(startAgentMock).toHaveBeenCalledTimes(1);
+    const personaArg = startAgentMock.mock.calls[0][1];
+    expect(personaArg.systemPrompt).toBe(getPersona('explore').systemPrompt);
+    expect(personaArg.greeting).toBe(getPersona('explore').greeting);
+    expect(personaArg.greeting).not.toBe(getPersona('tilt').greeting);
+  });
+
+  it('400s on an invalid interaction_mode', async () => {
+    const { res, json } = await startSession({ interaction_mode: 'hopscotch' });
+    expect(res.status).toBe(400);
+    expect(json.code).toBe('INVALID_REQUEST');
+    expect(getCurrentSession()).toBeUndefined();
+  });
+
+  it('clamps target_movements into 1..5 and defaults to 3', async () => {
+    expect((await startSession({ target_movements: 99 })).json.target).toBe(5);
+    expect((await startSession({ target_movements: 0 })).json.target).toBe(1);
+    expect((await startSession({ target_movements: -2 })).json.target).toBe(1);
+    expect((await startSession({ target_movements: 2.6 })).json.target).toBe(3);
     expect((await startSession({})).json.target).toBe(3);
     expect((await startSession()).json.target).toBe(3);
   });
@@ -167,7 +205,7 @@ describe('DELETE /api/session', () => {
 
 describe('GET /api/session/[id]', () => {
   it('returns the live QuestState', async () => {
-    const { json } = await startSession({ targetCycles: 4 });
+    const { json } = await startSession({ target_movements: 4 });
     const res = await getSessionState(
       new Request(`http://localhost/api/session/${json.sessionId}`),
       idContext(json.sessionId as string),
@@ -177,6 +215,7 @@ describe('GET /api/session/[id]', () => {
     expect(state.state).toBe('active');
     expect(state.target).toBe(4);
     expect(state.progress).toBe(0);
+    expect(state.interactionMode).toBe('tilt');
   });
 
   it('404s on an unknown id', async () => {
@@ -249,5 +288,95 @@ describe('PATCH /api/session/[id]', () => {
       idContext('ghost'),
     );
     expect(ghost.status).toBe(404);
+  });
+
+  it('reset returns a terminal quest to idle (and 409s from active)', async () => {
+    const { json } = await startSession({});
+    const id = json.sessionId as string;
+
+    const tooEarly = await patchSession(id, { action: 'reset' });
+    expect(tooEarly.status).toBe(409);
+
+    await patchSession(id, { action: 'end' });
+    const reset = await patchSession(id, { action: 'reset' });
+    expect(reset.status).toBe(200);
+    const state = await reset.json();
+    expect(state.state).toBe('idle');
+    expect(state.progress).toBe(0);
+  });
+
+  it('400s when neither action nor interaction_mode is present', async () => {
+    const { json } = await startSession({});
+    const id = json.sessionId as string;
+    const res = await patchSession(id, { target: 3 });
+    expect(res.status).toBe(400);
+    expect((await res.json()).code).toBe('INVALID_REQUEST');
+  });
+});
+
+describe('PATCH /api/session/[id] — mode switch', () => {
+  /** A started session is active; land it back in idle via end → reset. */
+  async function idleSession(body: unknown = {}) {
+    const { json } = await startSession(body);
+    const id = json.sessionId as string;
+    await patchSession(id, { action: 'end' });
+    const reset = await patchSession(id, { action: 'reset' });
+    expect((await reset.json()).state).toBe('idle');
+    return id;
+  }
+
+  it('re-keys the mode while idle without touching activity state', async () => {
+    const id = await idleSession();
+
+    const res = await patchSession(id, { interaction_mode: 'explore' });
+    expect(res.status).toBe(200);
+    const state = await res.json();
+    expect(state.interactionMode).toBe('explore');
+    expect(state.state).toBe('idle');
+    expect(state.progress).toBe(0);
+
+    // The re-keyed mode is what a restarted activity carries.
+    const engine = getSession(id)!.engine;
+    engine.start();
+    expect(engine.getState().interactionMode).toBe('explore');
+  });
+
+  it('is rejected with 409 while the activity is active (or paused)', async () => {
+    const { json } = await startSession({});
+    const id = json.sessionId as string;
+
+    const active = await patchSession(id, { interaction_mode: 'explore' });
+    expect(active.status).toBe(409);
+    expect((await active.json()).code).toBe('ILLEGAL_TRANSITION');
+    expect(getSession(id)?.engine.getState().interactionMode).toBe('tilt');
+
+    await patchSession(id, { action: 'pause' });
+    const paused = await patchSession(id, { interaction_mode: 'explore' });
+    expect(paused.status).toBe(409);
+    expect(getSession(id)?.engine.getState().interactionMode).toBe('tilt');
+  });
+
+  it('is rejected with 409 from terminal states', async () => {
+    const { json } = await startSession({});
+    const id = json.sessionId as string;
+    await patchSession(id, { action: 'end' }); // stopped — terminal, no reset
+
+    const res = await patchSession(id, { interaction_mode: 'explore' });
+    expect(res.status).toBe(409);
+    expect(getSession(id)?.engine.getState().interactionMode).toBe('tilt');
+  });
+
+  it('400s on an invalid interaction_mode', async () => {
+    const id = await idleSession();
+    const res = await patchSession(id, { interaction_mode: 'warp' });
+    expect(res.status).toBe(400);
+    expect((await res.json()).code).toBe('INVALID_REQUEST');
+    expect(getSession(id)?.engine.getState().interactionMode).toBe('tilt');
+  });
+
+  it('404s on an unknown session', async () => {
+    const res = await patchSession('ghost', { interaction_mode: 'tilt' });
+    expect(res.status).toBe(404);
+    expect((await res.json()).code).toBe('UNKNOWN_SESSION');
   });
 });

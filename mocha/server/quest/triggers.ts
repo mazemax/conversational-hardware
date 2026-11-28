@@ -1,15 +1,21 @@
 /**
- * Speech triggers (PRD F-B5): validated quest events → Mocha's voice.
+ * Speech triggers (PRD F-B5): validated movement events → Mocha's voice.
  *
  * The `speak` function is injected, so this module stays pure and testable —
  * the telemetry hub wires it to server/agora/agent.ts#speak in production and
- * tests wire a vi.fn(). Only VALIDATED, COUNTED cycles ever reach
- * onCycleCounted (the engine/hub filter suppressed and rejected events before
- * this), so Mocha never celebrates movement that didn't really happen.
+ * tests wire a vi.fn(). Only VALIDATED, COUNTED movements ever reach
+ * onMovementCounted (the engine/hub filter suppressed and rejected events
+ * before this), so Mocha never celebrates movement that didn't really happen.
  *
- * Copy register per PRD §9: short, warm, dog; names the real progress;
+ * All copy comes from the mode's story skin (server/persona.ts) — there are
+ * no inline copy strings here. The skin is resolved lazily through getSkin so
+ * a mode re-key while idle is honoured without rebuilding triggers.
+ *
+ * Copy register per PRD §9/§10: short, warm, dog; names the real progress;
  * celebrates effort, never pressures.
  */
+import type { InteractionMode } from '@/lib/types';
+import { getStorySkin } from '@/server/persona';
 
 /** Structurally identical to the SDK's SpeakPriority — kept SDK-free so the
  * trigger layer stays pure. */
@@ -19,13 +25,16 @@ export interface TriggerDeps {
   speak: (text: string, priority: TriggerSpeakPriority) => void | Promise<void>;
   /** Idle nudge delay; defaults to IDLE_NUDGE_MS (injected by the hub). */
   idleNudgeMs: number;
+  /** Current interaction mode — re-keyed live so a mode switch is
+   *  reflected without rebuilding the triggers. */
+  getMode?: () => InteractionMode;
 }
 
 export interface QuestTriggers {
   /** Quest became active (session start). Arms the idle nudge. */
   onQuestStarted(): void;
-  /** A cycle was validated and counted; state is the fresh QuestState. */
-  onCycleCounted(progress: number, target: number, completed: boolean): void;
+  /** A movement was validated and counted; state is the fresh QuestState. */
+  onMovementCounted(progress: number, target: number, completed: boolean): void;
   /** Quest paused — idle nudge cancelled (rest is honoured, never nagged). */
   onPaused(): void;
   /** Quest resumed — a fresh quiet spell begins. */
@@ -34,55 +43,6 @@ export interface QuestTriggers {
   onEnded(): void;
   /** Tear down (session deleted). */
   dispose(): void;
-}
-
-const NUMBER_WORDS = ['One', 'Two', 'Three', 'Four', 'Five'] as const;
-
-function numberWord(n: number): string {
-  return NUMBER_WORDS[n - 1] ?? String(n);
-}
-
-/** Per-cycle acknowledgment + gate-stage milestone in one line (each counted
- * cycle IS a gate stage). Two rotating variants per stage so repeated demos
- * don't sound scripted. */
-export function stageLine(progress: number, target: number, rotation: number): string {
-  const n = numberWord(progress);
-  if (progress >= target) return completionLine(rotation);
-  const remaining = target - progress;
-  const variants =
-    progress === 1
-      ? [
-          `${n} turn! The first gate is creaking open…`,
-          `Yes! ${n}! I can hear the first gate moving!`,
-        ]
-      : remaining === 1
-        ? [
-            `${n} turns! Just one more gate, friend!`,
-            `${n}! The last gate is right there — I can smell the flowers!`,
-          ]
-        : [
-            `${n} turns! Gate number ${progress} is open — the garden is getting closer!`,
-            `${n}! Another gate swings wide — look how far we've come!`,
-          ];
-  return variants[rotation % variants.length];
-}
-
-/** Completion line on target (PRD §9 register). */
-export function completionLine(rotation: number): string {
-  const variants = [
-    'THE GARDEN! You did it — we did it! Best. Quest. Ever.',
-    'Every gate is open! We did it together — best quest ever, best friend ever!',
-  ];
-  return variants[rotation % variants.length];
-}
-
-/** One gentle idle nudge per quiet spell — never a nag. */
-export function idleNudgeLine(rotation: number): string {
-  const variants = [
-    'Still there, friend? No rush at all — the gates will wait for us.',
-    'Take your time! I’m just watching the butterflies. Tilt the wheel whenever you’re ready.',
-  ];
-  return variants[rotation % variants.length];
 }
 
 export function createQuestTriggers(deps: TriggerDeps): QuestTriggers {
@@ -119,8 +79,9 @@ export function createQuestTriggers(deps: TriggerDeps): QuestTriggers {
     idleTimer = setTimeout(() => {
       idleTimer = null;
       // Max one nudge per quiet spell: the timer is only re-armed by a new
-      // cycle, a resume, or a start — never by the nudge itself.
-      say(idleNudgeLine(nudgeRotation), 'APPEND');
+      // movement, a resume, or a start — never by the nudge itself.
+      const skin = getStorySkin(deps.getMode?.() ?? 'explore');
+      say(skin.idleNudgeLine(nudgeRotation), 'APPEND');
       nudgeRotation += 1;
     }, deps.idleNudgeMs);
   }
@@ -130,12 +91,13 @@ export function createQuestTriggers(deps: TriggerDeps): QuestTriggers {
       armIdleTimer();
     },
 
-    onCycleCounted(progress, target, completed) {
+    onMovementCounted(progress, target, completed) {
+      const skin = getStorySkin(deps.getMode?.() ?? 'explore');
       if (completed) {
         clearIdleTimer();
-        say(completionLine(rotation), 'INTERRUPT');
+        say(skin.completionLine(rotation), 'INTERRUPT');
       } else {
-        say(stageLine(progress, target, rotation), 'APPEND');
+        say(skin.ackLine(progress, target, rotation), 'APPEND');
         armIdleTimer();
       }
       rotation += 1;

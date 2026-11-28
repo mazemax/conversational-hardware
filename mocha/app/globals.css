@@ -3,25 +3,30 @@
 @tailwind utilities;
 
 /*
- * Mocha design tokens — docs/mocha-ux-specification.md §2.1 ("dusk garden").
- * The quest happens at golden dusk: a deep indigo garden that warms toward
- * gold as progress is made.
+ * Mocha Park Challenge design tokens —
+ * docs/mocha-park-challenge-ux-specification.md §2 ("park day"). The activity
+ * happens on a bright park afternoon that deepens toward golden hour as
+ * progress is made (warmth is a state variable, §2.1).
  */
 
 :root {
-  --sky-top: #1b2145;
-  --sky-bottom: #4a3560;
-  --bg-panel: #242a47;
+  --sky-top: #7ec8e3;
+  --sky-bottom: #fdf3d8;
+  --bg-panel: #fffdf5;
+  --grass: #8fcb81;
+  --grass-deep: #6fb35f;
   --gold: #f4b860;
   --gold-hot: #ffd98e;
   --mocha: #d9a066;
   --cream: #fff3e0;
-  --leaf: #7fc8a9;
+  --leaf: #4e9b6b;
   --blossom: #f49ac1;
-  --sky-blue: #7eb6ff;
+  --sky-blue: #4a90d9;
   --ember: #e15a5a;
-  --text-muted: #9aa0c3;
-  --rest: #6e7bb8;
+  --text-ink: #2f2a3a;
+  --text-muted: #7a748c;
+  --rest: #8b93c9;
+  --rest-ink: #5c65a6;
 }
 
 body {
@@ -31,12 +36,12 @@ body {
     var(--sky-bottom) 100%
   );
   background-attachment: fixed;
-  color: var(--cream);
+  color: var(--text-ink);
   font-family: var(--font-body), system-ui, sans-serif;
 }
 
 /* ----------------------------------------------------------------------- */
-/* Append-only additions for the Mocha experience (UX spec §2, §3, §11).    */
+/* Append-only additions for the Mocha experience (UX spec §2, §3, §12).    */
 /* ----------------------------------------------------------------------- */
 
 /*
@@ -44,46 +49,53 @@ body {
  * (verified: those classes generate no CSS). The alpha variants used across
  * components are defined here by hand, as plain CSS after the Tailwind
  * layers so they are always emitted and win over the base utilities.
+ * Values follow the park-day tokens above.
  */
-.bg-panel\/60 { background-color: rgb(36 42 71 / 0.6); }
-.bg-panel\/70 { background-color: rgb(36 42 71 / 0.7); }
-.bg-panel\/80 { background-color: rgb(36 42 71 / 0.8); }
-.bg-panel\/88 { background-color: rgb(36 42 71 / 0.88); }
-.bg-panel\/95 { background-color: rgb(36 42 71 / 0.95); }
-.bg-sky-top\/40 { background-color: rgb(27 33 69 / 0.4); }
-.bg-sky-blue\/15 { background-color: rgb(126 182 255 / 0.15); }
-.bg-leaf\/15 { background-color: rgb(127 200 169 / 0.15); }
+.bg-panel\/60 { background-color: rgb(255 253 245 / 0.6); }
+.bg-panel\/70 { background-color: rgb(255 253 245 / 0.7); }
+.bg-panel\/80 { background-color: rgb(255 253 245 / 0.8); }
+.bg-panel\/88 { background-color: rgb(255 253 245 / 0.88); }
+.bg-panel\/95 { background-color: rgb(255 253 245 / 0.95); }
+.bg-ink\/30 { background-color: rgb(47 42 58 / 0.3); }
+.bg-sky-blue\/15 { background-color: rgb(74 144 217 / 0.15); }
+.bg-leaf\/15 { background-color: rgb(78 155 107 / 0.15); }
 .bg-gold\/15 { background-color: rgb(244 184 96 / 0.15); }
 .bg-gold\/20 { background-color: rgb(244 184 96 / 0.2); }
 .bg-gold\/30 { background-color: rgb(244 184 96 / 0.3); }
-.bg-rest\/10 { background-color: rgb(110 123 184 / 0.1); }
-.bg-rest\/15 { background-color: rgb(110 123 184 / 0.15); }
-.bg-rest\/25 { background-color: rgb(110 123 184 / 0.25); }
-.bg-rest\/30 { background-color: rgb(110 123 184 / 0.3); }
-.bg-rest\/40 { background-color: rgb(110 123 184 / 0.4); }
-.bg-muted\/30 { background-color: rgb(154 160 195 / 0.3); }
-.border-cream\/10 { border-color: rgb(255 243 224 / 0.1); }
-.border-cream\/15 { border-color: rgb(255 243 224 / 0.15); }
-.border-cream\/20 { border-color: rgb(255 243 224 / 0.2); }
-.border-cream\/30 { border-color: rgb(255 243 224 / 0.3); }
+.bg-rest\/10 { background-color: rgb(139 147 201 / 0.1); }
+.bg-rest\/15 { background-color: rgb(139 147 201 / 0.15); }
+.bg-rest\/25 { background-color: rgb(139 147 201 / 0.25); }
+.bg-rest\/30 { background-color: rgb(139 147 201 / 0.3); }
+.bg-rest\/40 { background-color: rgb(139 147 201 / 0.4); }
+.bg-muted\/30 { background-color: rgb(122 116 140 / 0.3); }
+.border-ink\/10 { border-color: rgb(47 42 58 / 0.1); }
+.border-ink\/15 { border-color: rgb(47 42 58 / 0.15); }
+.border-ink\/20 { border-color: rgb(47 42 58 / 0.2); }
+.border-ink\/30 { border-color: rgb(47 42 58 / 0.3); }
 .border-gold\/40 { border-color: rgb(244 184 96 / 0.4); }
 .border-gold\/50 { border-color: rgb(244 184 96 / 0.5); }
 .border-gold\/60 { border-color: rgb(244 184 96 / 0.6); }
-.border-leaf\/50 { border-color: rgb(127 200 169 / 0.5); }
-.border-rest\/40 { border-color: rgb(110 123 184 / 0.4); }
-.border-rest\/50 { border-color: rgb(110 123 184 / 0.5); }
-.border-rest\/60 { border-color: rgb(110 123 184 / 0.6); }
-.border-muted\/40 { border-color: rgb(154 160 195 / 0.4); }
+.border-leaf\/50 { border-color: rgb(78 155 107 / 0.5); }
+.border-rest\/40 { border-color: rgb(139 147 201 / 0.4); }
+.border-rest\/50 { border-color: rgb(139 147 201 / 0.5); }
+.border-rest\/60 { border-color: rgb(139 147 201 / 0.6); }
+.border-muted\/40 { border-color: rgb(122 116 140 / 0.4); }
 .border-ember\/50 { border-color: rgb(225 90 90 / 0.5); }
+.text-ink\/60 { color: rgb(47 42 58 / 0.6); }
+.text-ink\/70 { color: rgb(47 42 58 / 0.7); }
+.text-ink\/80 { color: rgb(47 42 58 / 0.8); }
+.text-ink\/90 { color: rgb(47 42 58 / 0.9); }
 .text-cream\/30 { color: rgb(255 243 224 / 0.3); }
-.text-cream\/80 { color: rgb(255 243 224 / 0.8); }
-.text-cream\/85 { color: rgb(255 243 224 / 0.85); }
-.text-cream\/90 { color: rgb(255 243 224 / 0.9); }
-.hover\:border-cream\/30:hover { border-color: rgb(255 243 224 / 0.3); }
+.hover\:border-ink\/30:hover { border-color: rgb(47 42 58 / 0.3); }
 .hover\:border-gold\/40:hover { border-color: rgb(244 184 96 / 0.4); }
-.hover\:bg-rest\/25:hover { background-color: rgb(110 123 184 / 0.25); }
+.hover\:bg-rest\/25:hover { background-color: rgb(139 147 201 / 0.25); }
 
-/* Focus ring (§11): 2px gold outline + 4px offset on every control. */
+/* Storybook panels (§2.3): 1px inner border, soft warm shadow at 10%. */
+.shadow-panel {
+  box-shadow: 0 12px 32px rgb(47 42 58 / 0.1);
+}
+
+/* Focus ring (§12): 2px gold outline + 4px offset on every control. */
 :focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: 4px;
@@ -95,7 +107,7 @@ body {
 }
 
 /*
- * Reduced motion (§3/§11, P0): CSS-level animations collapse to a single
+ * Reduced motion (§3/§12, P0): CSS-level animations collapse to a single
  * instant frame. Component motion is already reduced via framer-motion's
  * useReducedMotion; this covers the few CSS-driven loops (caret pulse,
  * badge pulse) so parity is total.

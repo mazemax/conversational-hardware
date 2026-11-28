@@ -6,16 +6,17 @@
  */
 import { NextResponse } from 'next/server';
 import { randomUUID } from 'crypto';
-import { DEFAULT_TARGET_CYCLES } from '@/lib/constants';
+import { DEFAULT_INTERACTION_MODE, DEFAULT_TARGET_MOVEMENTS } from '@/lib/constants';
 import type {
   ApiError,
+  InteractionMode,
   StartSessionRequest,
   StartSessionResponse,
 } from '@/lib/types';
 import { AgentError, startAgent, status as agentStatus, stopAgent } from '@/server/agora/agent';
 import { startAgentHealthWatch } from '@/server/agora/agent-state';
 import { buildClientToken, generateChannelName, generateUid } from '@/server/agora/tokens';
-import { MOCHA_PERSONA } from '@/server/persona';
+import { getPersona } from '@/server/persona';
 import { clampTarget, createQuestEngine } from '@/server/quest/engine';
 import { buildQuestToolDefinitions } from '@/server/quest/tools';
 import {
@@ -34,6 +35,10 @@ function apiError(status: number, error: string, code?: string) {
   return NextResponse.json({ error, ...(code ? { code } : {}) } as ApiError, {
     status,
   });
+}
+
+function isInteractionMode(value: unknown): value is InteractionMode {
+  return value === 'explore' || value === 'tilt';
 }
 
 /**
@@ -56,8 +61,20 @@ export async function POST(request: Request) {
   try {
     const body = (await request.json().catch(() => ({}))) as StartSessionRequest;
     const target = clampTarget(
-      typeof body?.targetCycles === 'number' ? body.targetCycles : DEFAULT_TARGET_CYCLES,
+      typeof body?.target_movements === 'number'
+        ? body.target_movements
+        : DEFAULT_TARGET_MOVEMENTS,
     );
+    // interaction_mode defaults to 'tilt' (the PRD's challenge); 'explore' is an experimental opt-in.
+    const interactionMode = body?.interaction_mode;
+    if (interactionMode !== undefined && !isInteractionMode(interactionMode)) {
+      return apiError(
+        400,
+        'interaction_mode must be "explore" or "tilt"',
+        'INVALID_REQUEST',
+      );
+    }
+    const mode = interactionMode ?? DEFAULT_INTERACTION_MODE;
     const audioPath = body?.audioPath === 'device' ? 'device' : 'web';
 
     const sessionId = randomUUID();
@@ -67,7 +84,7 @@ export async function POST(request: Request) {
     // Throws a plain Error with a clear message when credentials are missing.
     const { token, rtmUserId } = buildClientToken({ channel, uid });
 
-    const engine = createQuestEngine({ sessionId, target, audioPath });
+    const engine = createQuestEngine({ sessionId, target, interactionMode: mode, audioPath });
 
     // Start the agent BEFORE registering the session: a failed start leaves
     // nothing behind to clean up. The watchdog inside startAgent holds the
@@ -75,7 +92,7 @@ export async function POST(request: Request) {
     let agentId: string;
     let agentName: string;
     try {
-      const started = await startAgent({ channel }, MOCHA_PERSONA, {
+      const started = await startAgent({ channel }, getPersona(mode), {
         tools: questTools(sessionId),
       });
       agentId = started.agentId;
@@ -120,7 +137,8 @@ export async function POST(request: Request) {
       rtmToken: token,
       rtmUserId,
       agentId,
-      persona: MOCHA_PERSONA.name,
+      persona: getPersona(mode).name,
+      interactionMode: mode,
       target,
       audioPath,
     };

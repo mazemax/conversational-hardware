@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { CycleEvent } from '@/lib/types';
+import type { MovementEvent } from '@/lib/types';
 import { createQuestEngine, type QuestEngine } from '@/server/quest/engine';
 import {
   buildQuestToolDefinitions,
@@ -9,14 +9,14 @@ import {
   QUEST_TOOL_NAMES,
 } from '@/server/quest/tools';
 
-function cycle(seq: number, ts: number): CycleEvent {
+function movement(seq: number, ts: number): MovementEvent {
   return {
-    type: 'cycle',
+    type: 'movement',
     seq,
-    tiltDeg: 32,
-    durationMs: 1500,
+    mode: 'tilt',
     ts,
     inputSource: 'live',
+    meta: { tiltDeg: 32, durationMs: 1500 },
   };
 }
 
@@ -121,9 +121,9 @@ describe('end_quest', () => {
 
     const { engine: engine2, deps: deps2 } = setup();
     engine2.start();
-    engine2.countCycle(cycle(1, 10_000));
-    engine2.countCycle(cycle(2, 20_000));
-    engine2.countCycle(cycle(3, 30_000));
+    engine2.countMovement(movement(1, 10_000));
+    engine2.countMovement(movement(2, 20_000));
+    engine2.countMovement(movement(3, 30_000));
     const completed = executeQuestTool('end_quest', 's1', deps2);
     expect(completed?.ok).toBe(true);
     expect(completed?.reason).toBe('already completed');
@@ -134,7 +134,7 @@ describe('get_quest_state', () => {
   it('returns live numbers from the engine, never cached ones', () => {
     const { engine, deps } = setup();
     engine.start();
-    engine.countCycle(cycle(1, 10_000));
+    engine.countMovement(movement(1, 10_000));
 
     const first = executeQuestTool('get_quest_state', 's1', deps);
     expect(first?.ok).toBe(true);
@@ -147,7 +147,7 @@ describe('get_quest_state', () => {
       audioPath: 'web',
     });
 
-    engine.countCycle(cycle(2, 20_000));
+    engine.countMovement(movement(2, 20_000));
     const second = executeQuestTool('get_quest_state', 's1', deps);
     expect(second?.state.progress).toBe(2);
     expect(second?.state.remaining).toBe(1);

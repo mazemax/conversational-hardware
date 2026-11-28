@@ -7,6 +7,7 @@ import { playCue } from "@/lib/sound";
 import { isPaused, useMochaStore } from "@/lib/store";
 import { cn } from "@/lib/cn";
 import { MiniMocha } from "./MochaCharacter";
+import ModeChip from "./ModeChip";
 import SourceBadge from "./SourceBadge";
 import { springSoft } from "./motion";
 
@@ -96,7 +97,7 @@ export default function TopBar({ className }: { className?: string }) {
   return (
     <header
       className={cn(
-        "relative z-50 flex items-center gap-3 rounded-3xl border border-cream/10 bg-panel/88 px-4 py-2 shadow-lg backdrop-blur",
+        "relative z-50 flex items-center gap-3 rounded-3xl border border-ink/10 bg-panel/88 px-4 py-2 shadow-panel backdrop-blur",
         className,
       )}
     >
@@ -111,12 +112,13 @@ export default function TopBar({ className }: { className?: string }) {
         aria-label="Mocha — back to centre stage"
       >
         <MiniMocha agentState={agentState} resting={paused} />
-        <span className="hidden font-display text-sm font-semibold text-cream sm:inline">
+        <span className="hidden font-display text-sm font-semibold text-ink sm:inline">
           Mocha&apos;s Quest
         </span>
       </button>
 
       <div className="ml-auto flex items-center gap-2">
+        <ModeChip mode={quest?.interactionMode ?? session?.interactionMode ?? "explore"} />
         <SourceBadge />
 
         {/* connection health + diagnostics */}
@@ -126,7 +128,7 @@ export default function TopBar({ className }: { className?: string }) {
             onClick={() => setDiagOpen((o) => !o)}
             aria-expanded={diagOpen}
             aria-label={`Connection health: ${quality}. Toggle diagnostics.`}
-            className="flex h-9 items-end gap-0.5 rounded-full border border-cream/10 bg-panel/60 px-3 pb-2 pt-2"
+            className="flex h-9 items-end gap-0.5 rounded-full border border-ink/10 bg-panel/60 px-3 pb-2 pt-2"
           >
             {[0, 1, 2].map((i) => (
               <motion.span
@@ -159,26 +161,30 @@ export default function TopBar({ className }: { className?: string }) {
               initial={{ opacity: 0, y: -6 }}
               animate={{ opacity: 1, y: 0 }}
               transition={springSoft}
-              className="absolute right-0 top-11 z-50 w-56 rounded-2xl border border-cream/10 bg-panel p-3 text-xs shadow-xl"
+              className="absolute right-0 top-11 z-50 w-56 rounded-2xl border border-ink/10 bg-panel p-3 text-xs shadow-panel"
             >
               <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5">
                 <dt className="text-muted">RTT</dt>
-                <dd className="text-right tabular-nums text-cream">
+                <dd className="text-right tabular-nums text-ink">
                   {health.rttMs !== undefined ? `${Math.round(health.rttMs)} ms` : "—"}
                 </dd>
                 <dt className="text-muted">Agent</dt>
-                <dd className="text-right text-cream">{agentState}</dd>
+                <dd className="text-right text-ink">{agentState}</dd>
                 <dt className="text-muted">Device RSSI</dt>
-                <dd className="text-right tabular-nums text-cream">
+                <dd className="text-right tabular-nums text-ink">
                   {health.deviceRssi !== undefined ? `${health.deviceRssi} dBm` : "—"}
                 </dd>
                 <dt className="text-muted">Audio path</dt>
-                <dd className="text-right text-cream">
+                <dd className="text-right text-ink">
                   {device.audioPath === "device"
                     ? "this device"
                     : device.audioPath === "web"
                       ? "laptop + sensor"
                       : "—"}
+                </dd>
+                <dt className="text-muted">Mode</dt>
+                <dd className="text-right text-ink">
+                  {quest?.interactionMode === "tilt" ? "wheel turns" : "walking together"}
                 </dd>
               </dl>
             </motion.div>
@@ -191,7 +197,7 @@ export default function TopBar({ className }: { className?: string }) {
           onClick={() => setMuted(!muted)}
           aria-pressed={muted}
           aria-label={muted ? "Unmute sounds" : "Mute sounds"}
-          className="flex h-9 w-9 items-center justify-center rounded-full border border-cream/10 bg-panel/60 text-cream"
+          className="flex h-9 w-9 items-center justify-center rounded-full border border-ink/10 bg-panel/60 text-ink"
         >
           <svg viewBox="0 0 20 20" className="h-4 w-4" fill="currentColor" aria-hidden>
             {muted ? (
@@ -212,7 +218,7 @@ export default function TopBar({ className }: { className?: string }) {
             "h-9 rounded-full border px-4 text-xs font-bold uppercase tracking-[0.08em]",
             paused
               ? "border-rest/60 bg-rest/25 text-rest"
-              : "border-cream/15 bg-panel/60 text-cream",
+              : "border-ink/15 bg-panel/60 text-ink",
           )}
         >
           {paused ? "Resume" : "Pause"}
@@ -226,7 +232,7 @@ export default function TopBar({ className }: { className?: string }) {
           className={cn(
             "relative flex h-9 items-center gap-2 rounded-full border px-4 text-xs font-bold uppercase tracking-[0.08em]",
             arming
-              ? "border-rest bg-rest/30 text-cream"
+              ? "border-rest bg-rest/30 text-ink"
               : "border-rest/40 bg-rest/10 text-rest",
           )}
         >

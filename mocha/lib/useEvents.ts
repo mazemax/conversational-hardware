@@ -100,13 +100,20 @@ export function useEvents(sessionId?: string | null): void {
         setConnection("live");
       };
 
-      source.onmessage = (msg) => {
+      const onData = (msg: MessageEvent) => {
         try {
           handleEvent(JSON.parse(msg.data) as ServerEvent);
         } catch {
           /* malformed frame — ignore, heartbeat watchdog still runs */
         }
       };
+      // The server sends NAMED events (event: quest / agent / health /
+      // device / hello) — onmessage only fires for unnamed ones, so each
+      // type needs its own listener. onmessage stays as a fallback.
+      source.onmessage = onData;
+      for (const type of ["quest", "agent", "health", "device", "hello"]) {
+        source.addEventListener(type, onData);
+      }
 
       source.onerror = () => {
         if (disposed) return;

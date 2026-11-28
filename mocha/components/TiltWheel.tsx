@@ -14,7 +14,7 @@ import { cn } from "@/lib/cn";
  * The Tilt Wheel (UX spec §6.3) — the live movement mirror. A brass
  * garden-wheel gauge at Mocha's feet, driven by the device's REAL orientation
  * stream (lerped at 60fps): tilting turns the wheel gold in the same
- * direction; returning to neutral brings it home. On a counted cycle it
+ * direction; returning to neutral brings it home. On a counted movement it
  * flashes gold and fires a ring pulse toward the gates (cause → effect).
  * While paused it renders at 40% saturation with a "resting" ribbon — real
  * data, visibly not counting. Honesty rule: no orientation stream → render
@@ -23,7 +23,7 @@ import { cn } from "@/lib/cn";
 
 interface TiltWheelProps {
   paused: boolean;
-  /** Increment per validated cycle — gold flash + ring pulse toward gates. */
+  /** Increment per validated movement — gold flash + ring pulse toward gates. */
   cycleKey?: number;
   className?: string;
 }
@@ -45,7 +45,7 @@ export default function TiltWheel({ paused, cycleKey = 0, className }: TiltWheel
   const [flash, setFlash] = useState(0);
   const [lastCycleKey, setLastCycleKey] = useState(cycleKey);
 
-  // Counted cycle: gold flash + ring pulse (render-phase derived state, per
+  // Counted movement: gold flash + ring pulse (render-phase derived state, per
   // React docs — the newest causal event wins, nothing queues).
   if (cycleKey !== lastCycleKey) {
     setLastCycleKey(cycleKey);
@@ -90,7 +90,7 @@ export default function TiltWheel({ paused, cycleKey = 0, className }: TiltWheel
       aria-label={`Tilt wheel, device tilted ${tilt} degrees${paused ? ", resting" : ""}`}
     >
       <svg viewBox="0 0 170 170" className="w-28">
-        {/* ring pulse toward the gates on a counted cycle */}
+        {/* ring pulse toward the gates on a counted movement */}
         {flash > 0 && (
           <motion.circle
             key={flash}
@@ -121,7 +121,7 @@ export default function TiltWheel({ paused, cycleKey = 0, className }: TiltWheel
           <circle cx={85} cy={85} r={4} fill={BRASS_DARK} />
         </motion.g>
 
-        {/* gold flash on a counted cycle */}
+        {/* gold flash on a counted movement */}
         {flash > 0 && (
           <motion.circle
             key={`flash-${flash}`}
@@ -144,7 +144,7 @@ export default function TiltWheel({ paused, cycleKey = 0, className }: TiltWheel
       </span>
 
       {paused && (
-        <span className="absolute -right-2 top-0 rounded-md bg-rest px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-cream">
+        <span className="absolute -right-2 top-0 rounded-md bg-rest px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-ink">
           resting
         </span>
       )}

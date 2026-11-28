@@ -64,13 +64,13 @@ export interface QuestToolDefinition {
 
 const TOOL_DESCRIPTIONS: Record<QuestToolName, string> = {
   pause_quest:
-    'Pause the royal quest. Call this FIRST when the participant asks to pause, rest, says they are tired, or needs a break — then confirm warmly in your own words. While paused, movement does not advance the gates.',
+    'Pause the activity. Call this FIRST when the participant asks to pause, rest, says they are tired, or needs a break — then confirm warmly in your own words. While paused, movement does not advance progress.',
   resume_quest:
-    'Resume the royal quest after a pause. Call this FIRST when the participant asks to resume, continue, or says they are ready — then greet them like a friend returning.',
+    'Resume the activity after a pause. Call this FIRST when the participant asks to resume, continue, or says they are ready — then greet them like a friend returning.',
   end_quest:
-    'End the royal quest early. Call this FIRST when the participant asks to stop, quit, or end the activity — then thank them warmly. Ending early is always okay; never pressure them to continue.',
+    'End the activity early. Call this FIRST when the participant asks to stop, quit, or end the activity — then thank them warmly. Ending early is always okay; never pressure them to continue.',
   get_quest_state:
-    'Get the live quest state: current state, turns completed, target, and turns remaining. Call this whenever the participant asks about progress ("how many left?"). Never guess or invent numbers.',
+    'Get the live activity state: current state, movements completed, target, and movements remaining. Call this whenever the participant asks about progress ("how many left?"). Never guess or invent numbers.',
 };
 
 /**

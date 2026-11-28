@@ -33,7 +33,7 @@ export default function RootLayout({
       lang="en"
       className={`${fredoka.variable} ${baloo.variable} ${nunito.variable}`}
     >
-      <body className="min-h-screen bg-sky-top font-body text-cream antialiased">
+      <body className="min-h-screen bg-sky-top font-body text-ink antialiased">
         {children}
       </body>
     </html>
