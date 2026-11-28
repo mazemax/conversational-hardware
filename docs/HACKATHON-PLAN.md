@@ -2,6 +2,24 @@
 
 Everyone works in parallel. Aim for a working prototype by minute 75, leaving 45 minutes for testing, recording and submission. This is the short execution checklist for the remaining two hours; the existing technical implementation plan remains the engineering reference.
 
+## Mocha vision and demo priorities
+
+What needs adjustment: The PRD describes Mocha primarily through a web-based storybook. Our original vision is a portable physical companion. The web application should amplify the physical experience, not become the product itself.
+
+I've reviewed the PRD, implementation plan and UX specification. The direction aligns really well with the Mocha concept, particularly the sensor-driven interaction, adaptive behaviour and living storybook experience.
+
+One distinction I'd like us to preserve:
+
+**Mocha is the physical companion. Mocha Play is the interactive experience. Royal Quest is the activity we're demonstrating today.**
+
+The web interface should amplify the physical experience rather than replace it.
+
+Given our remaining time, let's prioritise real motion detection, Agora voice responses, one complete quest, genuine pause/resume functionality and simple character expressions.
+
+We can simplify the animations and screens if needed. The most important thing is demonstrating a reliable physical AI interaction and communicating its value.
+
+Let's use the two-hour checklist for execution and retain the detailed specifications as our technical and design references.
+
 ## Team checklist (0/26 initially)
 
 ### Person 1 — Hardware (0/6)
