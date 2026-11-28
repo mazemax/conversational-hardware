@@ -32,12 +32,18 @@ with sync_playwright() as p:
     page.screenshot(path="D:/tmp/ui-1-landing.png")
     print("S1 landing captured")
 
-    # --- click the real CTA -> /quest ---
+    # --- S2: briefing (quest page entry) ---
     page.click("text=BEGIN THE ADVENTURE")
     page.wait_for_url("**/quest", timeout=30000)
-    page.wait_for_timeout(3500)  # connecting beat + character settle
-    page.screenshot(path="D:/tmp/ui-2-quest-connecting.png")
-    print("S3 quest (connecting) captured")
+    page.wait_for_timeout(2500)
+    page.screenshot(path="D:/tmp/ui-2-briefing.png")
+    print("S2 briefing captured")
+
+    # --- into the live activity ---
+    page.click("text=LIGHT THE LANTERNS")
+    page.wait_for_timeout(3000)  # lantern sequence + page-turn into live quest
+    page.screenshot(path="D:/tmp/ui-3-quest-live.png")
+    print("S3 live quest captured")
 
     # grab the session id from the store's SSE... simpler: current session via API is
     # not listable; the CTA response was intercepted, so re-read it from the page.
@@ -58,16 +64,17 @@ with sync_playwright() as p:
     telemetry({"type":"movement","seq":1,"mode":"explore","ts":int(time.time()*1000),"inputSource":"simulator","meta":{"durationMs":3500}})
     telemetry({"type":"orientation","pitchDeg":11,"rollDeg":9,"ts":int(time.time()*1000),"inputSource":"simulator"})
     page.wait_for_timeout(2000)
-    page.screenshot(path="D:/tmp/ui-3-quest-progress.png")
+    page.screenshot(path="D:/tmp/ui-4-quest-progress.png")
     print("S3 quest (1 wonder) captured")
 
-    # --- finish: two more bouts -> completed -> auto page-turn ---
+    # --- finish: two more bouts, spaced past the server refractory (1.5s) ---
+    time.sleep(1.0)
     telemetry({"type":"movement","seq":2,"mode":"explore","ts":int(time.time()*1000),"inputSource":"simulator","meta":{"durationMs":3600}})
-    page.wait_for_timeout(900)
+    time.sleep(2.5)
     telemetry({"type":"movement","seq":3,"mode":"explore","ts":int(time.time()*1000),"inputSource":"simulator","meta":{"durationMs":3400}})
-    page.wait_for_url("**/outcome**", timeout=20000)
-    page.wait_for_timeout(1500)
-    page.screenshot(path="D:/tmp/ui-4-outcome.png")
+    page.wait_for_url("**/outcome**", timeout=25000)
+    page.wait_for_timeout(1800)
+    page.screenshot(path="D:/tmp/ui-5-outcome.png")
     print("S4 outcome captured:", page.url)
 
     browser.close()
