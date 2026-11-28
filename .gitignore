@@ -33,3 +33,8 @@ bridge/__pycache__/
 
 # ESP-Mosaico BSP (cloned next to repo root, see firmware README)
 esp-mosaico-bsp/
+
+# ESP-IDF build artifacts
+firmware/mocha-turn/build/
+firmware/mocha-turn/sdkconfig
+firmware/mocha-turn/sdkconfig.old
