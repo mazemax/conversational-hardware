@@ -110,7 +110,8 @@ describe('POST /api/session', () => {
     const stored = getSession(json.sessionId as string);
     expect(stored?.engine.getState().interactionMode).toBe('explore');
 
-    // The agent starts with the explore persona, not the default tilt one.
+    // The agent starts with the explicitly requested explore persona
+    // (explore is also the post-gate default; tilt remains the fallback).
     expect(startAgentMock).toHaveBeenCalledTimes(1);
     const personaArg = startAgentMock.mock.calls[0][1];
     expect(personaArg.systemPrompt).toBe(getPersona('explore').systemPrompt);
