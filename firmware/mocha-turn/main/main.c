@@ -1,6 +1,6 @@
 /*
- * Mocha turn sensor: detect full rotations of the board with the BMI270 gyro.
- * Each full turn on any axis emits "EVENT turn ..." on the console and pulses the motor.
+ * Mocha motion sensor: tilt-and-return cycles (tilt.c) or explore bouts (explore.c)
+ * from the BMI270, posted to the Mocha server and mirrored on the screen.
  */
 
 #include <math.h>
@@ -15,6 +15,7 @@
 
 #include "explore.h"
 #include "telemetry.h"
+#include "ui.h"
 #include "wifi_telemetry.h"
 #include "tilt.h"
 #include "usb_console.h"
@@ -26,15 +27,10 @@ static const char *TAG = "mocha_turn";
 #define CALIB_MAX_SPREAD   4.0f
 #define CALIB_MAX_TRIES    5
 #define WARMUP_MS          3000
-#define DEADBAND_DPS       20.0f
 #define STILL_DPS          6.0f
 #define BIAS_TRACK_ALPHA   0.01f
 #define STILL_TRACK_MS     500
-#define TURN_DEG           360.0f
-#define PROGRESS_DEG       90.0f
-#define IDLE_RESET_MS      3000
 #define STATUS_PERIOD_MS   5000
-#define MOTOR_PULSE_MS     120
 
 static const char AXIS_NAME[3] = {'x', 'y', 'z'};
 
@@ -45,10 +41,29 @@ static void motor_pulse(int ms)
     (void)bsp_motor_set(false);
 }
 
+static uint32_t s_wonders;
+
+static void count_wonder(const char *mode)
+{
+    if (strcmp(mode, telemetry_get_mode()) != 0) {
+        return;
+    }
+    if (telemetry_movement_gated()) {
+        ui_set_status("Resting... say resume");
+        return;
+    }
+    s_wonders++;
+    ui_movement(s_wonders);
+    ui_set_status(s_wonders == 1 ? "Lovely! Keep going" : "Another wonder!");
+}
+
 void tilt_on_cycle(float tilt_deg, uint32_t duration_ms)
 {
     telemetry_tilt_cycle(tilt_deg, duration_ms);
-    motor_pulse(80);
+    count_wonder("tilt");
+    if (!telemetry_movement_gated()) {
+        motor_pulse(80);
+    }
 }
 
 void tilt_on_orientation(float pitch_deg, float roll_deg)
@@ -59,7 +74,10 @@ void tilt_on_orientation(float pitch_deg, float roll_deg)
 void explore_on_movement(uint32_t duration_ms)
 {
     telemetry_explore_bout(duration_ms);
-    motor_pulse(80);
+    count_wonder("explore");
+    if (!telemetry_movement_gated()) {
+        motor_pulse(80);
+    }
 }
 
 static void app_command(const char *line)
@@ -173,6 +191,10 @@ void app_main(void)
         ESP_LOGW(TAG, "USB console unavailable, logging on UART0 only");
     }
     vTaskDelay(pdMS_TO_TICKS(1500));
+    if (ui_init() != ESP_OK) {
+        ESP_LOGW(TAG, "screen unavailable, continuing without it");
+    }
+    ui_set_status("Hold me still...");
     if (wifi_telemetry_init() != ESP_OK) {
         ESP_LOGW(TAG, "Wi-Fi telemetry unavailable");
     }
@@ -190,18 +212,14 @@ void app_main(void)
     calibrate(bias);
     set_neutral_from_accel();
     usb_console_set_command_handler(app_command);
+    ui_set_status("Ready! Let's explore");
     motor_pulse(60);
-    ESP_LOGI(TAG, "ready: turn the board one full rotation");
+    ESP_LOGI(TAG, "ready: tilt and return, or carry me around");
 
-    float angle[3] = {0};
-    int progress[3] = {0};
-    int turns = 0;
     float peak[3] = {0};
-    const float dt = SAMPLE_PERIOD_MS / 1000.0f;
-    TickType_t last_motion = xTaskGetTickCount();
-    TickType_t last_status = last_motion;
-    TickType_t last_wake = last_motion;
-    TickType_t still_since = last_motion;
+    TickType_t last_status = xTaskGetTickCount();
+    TickType_t last_wake = last_status;
+    TickType_t still_since = last_status;
 
     while (true) {
         float acc[3];
@@ -210,8 +228,6 @@ void app_main(void)
         float g[3];
         if (bsp_imu_get_gyro(&g[0], &g[1], &g[2]) == ESP_OK) {
             const TickType_t now = xTaskGetTickCount();
-            bool moving = false;
-
             bool still = true;
             for (int a = 0; a < 3; a++) {
                 if (fabsf(g[a] - bias[a]) > STILL_DPS) {
@@ -225,6 +241,16 @@ void app_main(void)
             tilt_thresholds_t th;
             tilt_get_thresholds(&th);
             telemetry_tick(&th);
+
+            const char *mode = telemetry_get_mode();
+            ui_set_mode(mode);
+            if (strcmp(mode, "tilt") == 0) {
+                const float angle = tilt_get_angle();
+                ui_set_activity(angle / 90.0f, angle > 12.0f);
+            } else {
+                ui_set_activity(explore_get_score() / 2.0f, explore_is_moving());
+            }
+            ui_set_link(wifi_telemetry_ready(), wifi_telemetry_rssi());
             if (!still) {
                 still_since = now;
             } else if (now - still_since >= pdMS_TO_TICKS(STILL_TRACK_MS)) {
@@ -238,45 +264,14 @@ void app_main(void)
                 if (fabsf(w) > fabsf(peak[a])) {
                     peak[a] = w;
                 }
-                if (fabsf(w) < DEADBAND_DPS) {
-                    continue;
-                }
-                moving = true;
-                angle[a] += w * dt;
-
-                const int q = (int)(fabsf(angle[a]) / PROGRESS_DEG);
-                if (q > progress[a] && fabsf(angle[a]) < TURN_DEG) {
-                    progress[a] = q;
-                    ESP_LOGI(TAG, "EVENT progress axis=%c deg=%.0f", AXIS_NAME[a], angle[a]);
-                }
-
-                if (fabsf(angle[a]) >= TURN_DEG) {
-                    turns++;
-                    ESP_LOGI(TAG, "EVENT turn axis=%c dir=%s count=%d", AXIS_NAME[a],
-                             angle[a] > 0 ? "ccw" : "cw", turns);
-                    motor_pulse(MOTOR_PULSE_MS);
-                    for (int b = 0; b < 3; b++) {
-                        angle[b] = 0;
-                        progress[b] = 0;
-                    }
-                    break;
-                }
-            }
-
-            if (moving) {
-                last_motion = now;
-            } else if (now - last_motion > pdMS_TO_TICKS(IDLE_RESET_MS)) {
-                for (int a = 0; a < 3; a++) {
-                    angle[a] = 0;
-                    progress[a] = 0;
-                }
             }
 
             if (now - last_status >= pdMS_TO_TICKS(STATUS_PERIOD_MS)) {
-                ESP_LOGI(TAG, "status angle=%+.0f %+.0f %+.0f peak_dps=%+.0f %+.0f %+.0f "
-                         "bias=%+.1f %+.1f %+.1f turns=%d",
-                         angle[0], angle[1], angle[2], peak[0], peak[1], peak[2],
-                         bias[0], bias[1], bias[2], turns);
+                ESP_LOGI(TAG, "status tilt=%.0f quest=%s peak_dps=%+.0f %+.0f %+.0f "
+                         "bias=%+.1f %+.1f %+.1f",
+                         tilt_get_angle(), wifi_telemetry_quest_state()[0] ?
+                         wifi_telemetry_quest_state() : "none",
+                         peak[0], peak[1], peak[2], bias[0], bias[1], bias[2]);
                 peak[0] = peak[1] = peak[2] = 0;
                 last_status = now;
             }

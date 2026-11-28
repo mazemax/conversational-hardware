@@ -29,6 +29,7 @@
 #define ERR_LOG_PERIOD_US (5 * 1000 * 1000)
 #define CONNECTED_BIT     BIT0
 #define RSSI_PERIOD_MS    1000
+#define QUEST_MAX         12
 
 typedef struct {
     char json[JSON_MAX];
@@ -57,6 +58,7 @@ static uint32_t s_backoff_ms = BACKOFF_MIN_MS;
 static volatile bool s_reconfiguring;
 static bool s_started;
 static volatile int s_rssi;
+static char s_quest[QUEST_MAX];
 
 static void refresh_rssi(void)
 {
@@ -178,6 +180,35 @@ static esp_err_t on_http_event(esp_http_client_event_t *evt)
     return ESP_OK;
 }
 
+static void update_quest_state(const char *body)
+{
+    static const char key[] = "\"questState\":";
+    const char *p = strstr(body, key);
+    if (!p) {
+        return;
+    }
+    p += sizeof(key) - 1;
+    char next[QUEST_MAX] = "";
+    if (*p == '"') {
+        p++;
+        size_t n = 0;
+        while (p[n] && p[n] != '"' && n < QUEST_MAX - 1) {
+            n++;
+        }
+        memcpy(next, p, n);
+        next[n] = '\0';
+    }
+    lock();
+    const bool changed = strcmp(next, s_quest) != 0;
+    if (changed) {
+        strlcpy(s_quest, next, sizeof(s_quest));
+    }
+    unlock();
+    if (changed) {
+        ESP_LOGI(TAG, "QUEST state=%s", next[0] ? next : "none");
+    }
+}
+
 static void sender_task(void *arg)
 {
     (void)arg;
@@ -257,6 +288,7 @@ static void sender_task(void *arg)
             }
         } else {
             failures = 0;
+            update_quest_state(body.buf);
         }
     }
 }
@@ -490,4 +522,9 @@ const char *wifi_telemetry_session(void)
 {
     const int idx = s_session_idx;
     return idx < 0 ? NULL : s_session[idx];
+}
+
+const char *wifi_telemetry_quest_state(void)
+{
+    return s_quest;
 }

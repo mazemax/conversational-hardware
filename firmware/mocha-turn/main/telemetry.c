@@ -108,13 +108,16 @@ static void send_movement(const char *mode, uint32_t duration_ms, float tilt_deg
     } else {
         snprintf(meta, sizeof(meta), "{\"durationMs\":%u}", (unsigned)duration_ms);
     }
+    const bool suppressed = telemetry_movement_gated();
     char json[256];
     snprintf(json, sizeof(json),
              "{\"type\":\"movement\",\"seq\":%u,\"mode\":\"%s\",\"ts\":%lld,"
-             "\"inputSource\":\"live\",\"meta\":%s%s}",
-             (unsigned)s_seq, mode, wall_ms(), meta, sid);
+             "\"inputSource\":\"live\"%s,\"meta\":%s%s}",
+             (unsigned)s_seq, mode, wall_ms(), suppressed ? ",\"suppressed\":true" : "", meta,
+             sid);
     wifi_telemetry_post(json);
-    ESP_LOGI(TAG, "TX movement seq=%u mode=%s", (unsigned)s_seq, mode);
+    ESP_LOGI(TAG, "TX movement seq=%u mode=%s%s", (unsigned)s_seq, mode,
+             suppressed ? " suppressed" : "");
 }
 
 void telemetry_tilt_cycle(float tilt_deg, uint32_t duration_ms)
@@ -184,4 +187,15 @@ bool telemetry_command(const char *line)
     }
     ESP_LOGI(TAG, "TX mode=%s (wifi posts only this mode's movements)", s_mode);
     return true;
+}
+
+const char *telemetry_get_mode(void)
+{
+    return s_mode;
+}
+
+bool telemetry_movement_gated(void)
+{
+    const char *q = wifi_telemetry_quest_state();
+    return strcmp(q, "paused") == 0 || strcmp(q, "stopped") == 0;
 }
