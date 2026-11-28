@@ -37,6 +37,8 @@ static int64_t s_last_moving_ms;
 static int64_t s_last_event_ms = -100000;
 static int64_t s_last_score_log_ms;
 static uint32_t s_seq;
+static volatile float s_score;
+static volatile bool s_moving;
 
 static int64_t now_ms(void)
 {
@@ -66,6 +68,8 @@ void explore_update(float ax, float ay, float az)
     s_var += VAR_ALPHA * (hp * hp - s_var);
     const float score = sqrtf(s_var);
     const bool moving = score > s_threshold;
+    s_score = score;
+    s_moving = moving;
 
     if (moving) {
         if (!s_in_bout) {
@@ -124,4 +128,14 @@ bool explore_command(const char *line)
     }
     print_config();
     return true;
+}
+
+float explore_get_score(void)
+{
+    return s_score;
+}
+
+bool explore_is_moving(void)
+{
+    return s_moving;
 }

@@ -48,6 +48,7 @@ static int64_t s_last_orient_ms;
 static int64_t s_still_since_ms = -1;
 static float s_max_tilt;
 static uint32_t s_seq;
+static volatile float s_tilt_now;
 
 static int64_t now_ms(void)
 {
@@ -96,6 +97,7 @@ void tilt_update(float ax, float ay, float az, bool still)
     float dot = g[0] * s_neutral[0] + g[1] * s_neutral[1] + g[2] * s_neutral[2];
     dot = fmaxf(-1.0f, fminf(1.0f, dot));
     const float tilt = acosf(dot) * RAD2DEG;
+    s_tilt_now = tilt;
 
     if (now - s_last_orient_ms >= ORIENT_PERIOD_MS) {
         const float pitch = atan2f(-ax, sqrtf(ay * ay + az * az)) * RAD2DEG;
@@ -213,4 +215,9 @@ void tilt_get_thresholds(tilt_thresholds_t *out)
     out->stability_ms = s_th.stability_ms;
     out->return_ms = s_th.return_ms;
     out->refractory_ms = s_th.refractory_ms;
+}
+
+float tilt_get_angle(void)
+{
+    return s_tilt_now;
 }
