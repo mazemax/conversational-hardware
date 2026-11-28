@@ -89,12 +89,30 @@ Make the innovation tangible and compelling.
 - [ ] Public GitHub repository updated.
 - [ ] Submission completed and links verified.
 
-## Important checkpoints
+## Team checkpoints
 
-- **Minute 30:** Confirm the selected Park Challenge interaction. Hardware and Agora must be working independently.
-- **Minute 60:** Physical movement must trigger an Agora response. If integration is blocked, use laptop-based voice interaction if permitted by the organisers.
-- **Minute 75:** Feature freeze. Stop adding capabilities.
-- **Minute 105:** Video uploaded and submission ready.
+### 12:40 pm — Choose the demo
+
+- [ ] Test carry-and-explore on the actual ESP-Mosaico. Use it only if the current motion setup reliably distinguishes movement from stillness and can be reused without restarting.
+- [ ] If that check fails, commit to one deliberate tilt-and-return activity. Use Royal Quest as the story if it fits.
+- [ ] Tell the whole team which interaction goes into the demo, video and submission.
+
+### 1:00 pm — Prove the live interaction
+
+- [ ] Mocha invites the participant to play.
+- [ ] A valid movement advances progress on screen and triggers an audible Agora response. Stillness leaves progress unchanged. For tilt-and-return, one complete cycle advances progress once.
+
+### 1:30 pm — Verify and record
+
+- [ ] Show that spoken pause holds progress even when the participant moves, resume picks up from the same point, and stop ends the activity. Mocha acknowledges the participant at the end.
+- [ ] Run the full demo three times on the setup you’ll use for judging.
+- [ ] Record a verified run with the participant’s movement, on-screen progress and Mocha’s response captured together.
+
+### 2:00 pm — Publish and submit
+
+- [ ] Update the public GitHub repo with setup instructions for the interaction you’re showing. Check that the README and submission describe what the team verified.
+- [ ] Upload the two-minute demo video. Finalise the cover image and presentation. Explain how Mocha gives people of different ages a reason to move, play and connect in a park they already use.
+- [ ] Open the repo, video and any demo links from the submission form to check that judges can access them. Submit and confirm receipt.
 
 **Do not build:** multiple games, camera recognition, complex animations, user accounts, databases or elaborate websites.
 
