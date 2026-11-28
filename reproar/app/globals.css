@@ -1,0 +1,66 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * RepRoar design tokens — docs/reproar-ux-specification.md §2 (Color) + §3 (Motion).
+ * Base canvas is persona-independent; the accent system swaps with [data-persona].
+ */
+
+:root {
+  /* Base canvas ("gym at night") — constant across personas */
+  --bg-base: #0b0d10;
+  --bg-panel: #14181d;
+
+  /* Constant semantic colors */
+  --user: #4da3ff; /* user speech, both personas */
+  --ok: #34c759;
+  --warn: #ffb000;
+  --bad: #ff3b30;
+
+  /* Typography stacks (§2.2) — display faces resolve per persona */
+  --font-sans: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-display: "Space Grotesk", system-ui, sans-serif;
+
+  /* Motion tokens (§3) — consumed by framer-motion at runtime */
+  --dur-micro: 200ms;
+  --dur-choreo: 900ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-snap: cubic-bezier(0.83, 0, 0.17, 1);
+}
+
+/* Sergeant 💂 — safety amber / alarm red */
+:root,
+[data-persona="sergeant"] {
+  --accent: #ffb000;
+  --accent-hot: #ff3b30;
+  --accent-dim: #5c4300;
+  --text-primary: #f5f1e6;
+  --text-muted: #8a93a0;
+  --font-display: "Black Ops One", "Space Grotesk", system-ui, sans-serif;
+}
+
+/* Physio 💚 — mint / glow mint */
+[data-persona="physio"] {
+  --accent: #3ddc97;
+  --accent-hot: #7cf3c4;
+  --accent-dim: #0e4d3a;
+  --text-primary: #effff8;
+  --text-muted: #8fb3a6;
+  --font-display: "Nunito", "Space Grotesk", system-ui, sans-serif;
+}
+
+body {
+  background: var(--bg-base);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 120ms !important;
+    transition-duration: 120ms !important;
+  }
+}

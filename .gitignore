@@ -12,4 +12,5 @@ reproar/*.tsbuildinfo
 # Test / proof artifacts
 scripts/__pycache__/
 baseline-*.png
+e2e-*.png
 *.log
