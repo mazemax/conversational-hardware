@@ -39,6 +39,33 @@ This repository is the Mocha Park Challenge delivery for the Physical AI Hackath
 </tr>
 </table>
 
+## The park
+
+These are the four screens of one session, captured from the app running locally.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/screenshots/meet-mocha.png" alt="Meet Mocha: Mocha the dog sits in a sunny park under the title MOCHA, with Begin the adventure">
+<br><strong>Meet Mocha.</strong> The park page. Begin the adventure, or say hello first so her voice starts before the walk.
+</td>
+<td width="50%" valign="top">
+<img src="docs/screenshots/quest-briefing.png" alt="Quest briefing: a story card about carrying Mocha past the park gate, three wonders to discover, and Light the lanterns">
+<br><strong>Briefing.</strong> Carry her gently. Three wonders, and you have seen the whole park. Light the lanterns to start.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/screenshots/quest-live.png" alt="Live walk: Mocha beside a winding park path, with her greeting in the transcript">
+<br><strong>The walk.</strong> The path waits for the first wonder. Mocha's greeting is already in the transcript.
+</td>
+<td width="50%" valign="top">
+<img src="docs/screenshots/outcome.png" alt="Outcome screen titled The Whole Park, with three green paws and Mocha's thank-you">
+<br><strong>The whole park.</strong> Three wonders, and she thanks you. Stopping early is a warm ending too.
+</td>
+</tr>
+</table>
+
 ## Architecture
 
 <img src="docs/icons/chip.svg" width="22" height="22" alt=""> The participant starts the park page. That page asks the Mocha server to open a quest and start Agora. Walking, tilting, or holding still is recognised on the handheld. Those events reach the server over USB through `bridge.py`, or over Wi-Fi when the board is connected and has a server URL. The server pushes progress to the page and tells Agora what to say. Spoken pause, resume, and stop come back as tool calls only when `MOCHA_PUBLIC_BASE_URL` is a URL Agora can reach.
@@ -95,7 +122,7 @@ Do not run Wi-Fi telemetry and the USB bridge at the same time. Both post the sa
 | [`mocha/`](mocha/) | Next.js 16 app: park UI, session API, quest engine, telemetry, Agora agent |
 | [`firmware/mocha-turn/`](firmware/mocha-turn/) | ESP32-S31 firmware: IMU recognisers, haptic, USB console, optional Wi-Fi telemetry |
 | [`bridge/bridge.py`](bridge/bridge.py) | USB serial console to `POST /api/telemetry` |
-| [`docs/`](docs/) | Brief, PRD, UX spec, implementation plan, device architecture |
+| [`docs/`](docs/) | Brief, PRD, UX spec, implementation plan, device architecture, screenshots |
 
 Product writing: [`docs/mocha-park-challenge-brief.md`](docs/mocha-park-challenge-brief.md), [`docs/mocha-park-challenge-prd.md`](docs/mocha-park-challenge-prd.md), [`docs/mocha-park-challenge-ux-specification.md`](docs/mocha-park-challenge-ux-specification.md). How the device, app, and Agora connect: [`docs/mocha-device-architecture.md`](docs/mocha-device-architecture.md).
 
@@ -119,6 +146,29 @@ pnpm typecheck
 ```
 
 `pnpm sim` posts scripted device telemetry while the app is running.
+
+## ESP-Mosaico
+
+[ESP-Mosaico](https://mosaico.ai/en) is Espressif's modular board for putting software on something you can hold. Mocha Park Challenge runs on the CoreBoard V1.2. The core is an ESP32-S31: dual-core RISC-V up to 320 MHz, Wi-Fi 6, Bluetooth 5.4, Thread, and Zigbee. On the board are a 2.16-inch 480×480 AMOLED touchscreen, a BMI270 six-axis IMU, dual magnetometers, a microphone, a speaker, a vibration motor, and a 65 mAh battery. USB-C is power, debug, and data. Expansion modules plug into the side headers. The camera module only fits the left side.
+
+This project uses the IMU to tell a walk from standing still, and the motor buzzes when a movement counts. Agora's voice plays on the laptop. The screens in the photos below are the factory launcher, before Mocha's firmware is flashed. Build and flash notes are in [`firmware/mocha-turn/README.md`](firmware/mocha-turn/README.md). Factory firmware can be restored from [mosaico.ai/en/firmware](https://mosaico.ai/en/firmware).
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/hardware/esp-mosaico-in-hand.jpg" alt="A hand holding an ESP-Mosaico. The camera module is plugged into the left side, and the screen shows Camera detected and an Interaction module.">
+<br>Camera module on the left. The screen is the factory launcher.
+</td>
+<td width="50%" valign="top">
+<img src="docs/hardware/esp-mosaico-on-laptop.jpg" alt="An ESP-Mosaico on a laptop palm rest, USB-C connected, screen lit green, with a small module attached on the right.">
+<br>Core unit on the desk, USB-C to the laptop.
+</td>
+</tr>
+</table>
+
+### How to buy one
+
+Order from the [ESP-Mosaico store](https://store.mosaico.ai/products/esp-mosaico). The Vision Combo Kit is listed at $59 and includes the Core Unit (v1.2), the Camera Module, and the Interaction Module. When this page was written the store was taking pre-orders, with dispatch estimated at about 15 days. A Battery Module with a 1000 mAh cell is sold separately on the same page. [Espressif's devkit list](https://www.espressif.com/en/products/devkits) also links AliExpress, DigiKey, and Mouser. Check the store for the current price and ship date. Questions: [mosaico@espressif.com](mailto:mosaico@espressif.com).
 
 ## Device
 
